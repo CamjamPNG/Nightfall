@@ -6,6 +6,8 @@ package dev.nightfall
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -14,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
@@ -874,6 +877,91 @@ fun SettingToggle(
     }
 }
 
+/**
+ * A setting whose value is one of a few named choices: the row names it and states the current one,
+ * and pressing it opens the list. The value line is drawn but kept out of the accessibility tree,
+ * because the row itself states it — a reader then hears the name once, the state once, and the
+ * press action, instead of the same words twice.
+ */
+@Composable
+fun SettingChoice(title: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 8.dp)
+            .semantics {
+                contentDescription = title
+                stateDescription = value
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, Modifier.clearAndSetSemantics {}, fontSize = 14.sp)
+            Spacer(Modifier.height(3.dp))
+            Text(
+                value,
+                Modifier.clearAndSetSemantics {},
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Icon(Icons.Outlined.ExpandMore, null)
+    }
+}
+
+/**
+ * The language row and the list it opens. Only drawn on Android 13 and later: below it the app
+ * follows the phone's language and there is no supported way to override that without AppCompat,
+ * so the row is absent rather than present and inert.
+ *
+ * The list expands in place rather than in a dialog — a dialog window is not reachable from this
+ * project's Robolectric suite, and an option that cannot be pressed in a test is a claim nothing
+ * checks.
+ */
+@Composable
+private fun LanguageSetting() {
+    val context = LocalContext.current
+    var expanded by remember { mutableStateOf(false) }
+    val current = applicationLanguage(context)
+    Column {
+        SettingChoice(
+            stringResource(R.string.settings_language),
+            stringResource(current.label),
+        ) {
+            expanded = !expanded
+        }
+        if (expanded) {
+            Column(Modifier.selectableGroup()) {
+                AppLanguage.entries.forEach { language ->
+                    LanguageOption(language, language == current) {
+                        setApplicationLanguage(context, language)
+                        expanded = false
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageOption(language: AppLanguage, selected: Boolean, onChoose: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onChoose)
+            .heightIn(min = 48.dp)
+            .padding(start = 16.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The row is the control; a second press target beside it would announce the same choice
+        // twice.
+        RadioButton(selected = selected, onClick = null)
+        Text(stringResource(language.label), Modifier.padding(start = 8.dp), fontSize = 15.sp)
+    }
+}
+
 @Composable
 fun SettingsScreen(
     r: NightfallRuntime,
@@ -920,6 +1008,9 @@ fun SettingsScreen(
                 r.change { it.copy(settings = it.settings.copy(reducedMotion = v)) }
             }
         }
+        // The per-app language exists from Android 13; below it the app follows the phone, and this
+        // row would be a control with nothing behind it.
+        if (perAppLanguageSupported()) item { LanguageSetting() }
         item { SectionLabel(stringResource(R.string.settings_section_sound)) }
         item {
             SettingToggle(

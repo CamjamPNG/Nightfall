@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The locales this app ships, as the system's per-app language screen reads them (Android 13 and
+    later, through `android:localeConfig` on the application). `en` is the default: it is the
+    unqualified `values/` tree, so it is what the app falls back to when nothing else matches.
+
+    `defaultLocale` itself is read from Android 15 (API 35); before that the platform takes the
+    unqualified tree as the default, which is the same answer. `tools:targetApi` says the attribute
+    is deliberate on a minSdk-26 app rather than an oversight.
+
+    Two things must hold, and `LanguageConfigTest` refuses the build listing both when they do not:
+    every locale here has a `values-<locale>` tree in some res tree of the app, and every such tree
+    has an entry here. Adding a translation is therefore two edits, not one.
+-->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:defaultLocale="en"
+    tools:targetApi="35">
+    <locale android:name="en" />
+    <locale android:name="es" />
+</locale-config>
