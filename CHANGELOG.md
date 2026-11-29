@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.9 — 2026-11-29
+
+- feat: let people choose the app's language, not only inherit the phone's (#65)
+
 ## 2.8 — 2026-11-28
 
 - feat: add a Spanish interface with a parity guard (#63)
