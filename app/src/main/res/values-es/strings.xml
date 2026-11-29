@@ -321,6 +321,8 @@
     <string name="settings_light_theme_note">El azul marino de medianoche es el predeterminado.</string>
     <string name="settings_reduced_motion">Movimiento reducido</string>
     <string name="settings_reduced_motion_note">Mantén la forma de onda quieta.</string>
+    <string name="settings_language">Idioma</string>
+    <string name="settings_language_system">Predeterminado del sistema</string>
     <string name="settings_section_sound">Comportamiento del sonido</string>
     <string name="settings_thunder_ducking">Atenuación durante los truenos</string>
     <string name="settings_thunder_ducking_note">Baja suavemente la música durante los truenos.</string>

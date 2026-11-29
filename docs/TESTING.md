@@ -196,6 +196,22 @@
   inventory has no GMS, Firebase, billing, ad or tracking SDK from the checked
   denylist. F-Droid's independent review remains necessary.
 
+- The per-app language is measured on the surfaces that can measure it. `LanguageConfigTest`
+  (plain JVM, no Android) reads `app/src/main/res/xml/locales_config.xml`, the `values-*` trees and
+  the manifest, and refuses the build when the config and the trees disagree in either direction,
+  when the manifest does not point at the config, or when the declared default is not the
+  unqualified `values/` tree — planting a `fr` entry made it fail, which is what makes it a guard
+  rather than decoration. `LanguageSettingsTest` drives the real Settings screen: the row names
+  itself and states the current choice in semantics a screen reader reads, its touch bounds are at
+  least 48dp, every shipped language plus "System default" is offered with exactly the current one
+  marked selected, choosing Español writes `es` to `LocaleManager` and re-reading the row shows the
+  new value, "System default" writes the empty locale list back, and the config parses out of the
+  app's own resource table — the copy the framework actually reads. `LanguageBelowThirteenTest`
+  runs at API 30: the row is absent, the Appearance section around it is not, and the setter is
+  inert. Removing the version guard, or the row's state description, made those assertions fail
+  before they were trusted. What none of this shows is Android's own Settings → Apps → Nightfall →
+  Language screen, or the activity the platform recreates after a choice; both stay in the README's
+  unverified table.
 - The Robolectric scenarios in `app/src/test` pass in both channels (see below), plus the
   GitHub-only diagnostics gesture scenarios described above. They replace the instrumented
   attempt that never went green: playback through navigation, activity recreation,

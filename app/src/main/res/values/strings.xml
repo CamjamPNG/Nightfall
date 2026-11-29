@@ -326,6 +326,12 @@
     <string name="settings_light_theme_note">Midnight navy is the default.</string>
     <string name="settings_reduced_motion">Reduced motion</string>
     <string name="settings_reduced_motion_note">Keep the waveform still.</string>
+    <!-- Language, from Android 13. The two language names are not translated: a language is
+         written in its own language. The system option describes a behaviour, so it is. -->
+    <string name="settings_language">Language</string>
+    <string name="settings_language_system">System default</string>
+    <string name="settings_language_english" translatable="false">English</string>
+    <string name="settings_language_spanish" translatable="false">Español</string>
     <string name="settings_section_sound">Sound behavior</string>
     <string name="settings_thunder_ducking">Thunder ducking</string>
     <string name="settings_thunder_ducking_note">Gently lower music during thunder events.</string>

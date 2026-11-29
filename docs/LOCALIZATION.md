@@ -1,8 +1,8 @@
 # Localization
 
 Every string Nightfall shows a person used to be a Kotlin literal in `app/src/main/java/dev/nightfall/`.
-The app's own chrome is now in `app/src/main/res/values/strings.xml` and `plurals.xml`: 332 keys at
-this commit — 323 `<string>` entries, two of them `translatable="false"`, and nine `<plurals>` — plus
+The app's own chrome is now in `app/src/main/res/values/strings.xml` and `plurals.xml`: 336 keys at
+this commit — 327 `<string>` entries, four of them `translatable="false"`, and nine `<plurals>` — plus
 one `<string-array>` of five items. The count is `grep -c '<string name=\|<plurals name='` over the
 two files plus that array, and §2 below is the
 inventory as it stood when the extraction landed: the keys added afterwards — the home-screen widget's,
@@ -13,12 +13,26 @@ is the catalogue — 106 names, 10 categories, 15 preset names in
 data rather than drawn (`Your soundscape`, `My night mix`). Both are listed in §5 as stages 5 and 6
 and both need work outside `app/`.
 
-`app/src/main/res/values-es/` now carries Spanish for every one of those keys. There is no
-`android:localeConfig` and no per-app language picker: the app follows the system language, so a phone
-set to Spanish gets Spanish and everything else gets English. This document remains the inventory, the
-judgement calls, and what is left of the extraction plan: the sections below are the record of the tree
-as it was, kept because the reasoning about what must not be extracted still governs the keys that now
-exist.
+`app/src/main/res/values-es/` now carries Spanish for every one of those keys, and
+`app/src/main/res/xml/locales_config.xml` — the file `android:localeConfig` points at — names the two
+locales the app ships, so Android 13 and later list Nightfall in Settings → Apps → Nightfall →
+Language. The app follows the phone's language by default; on Android 13 and later it can be given a
+language of its own, either from that system screen or from the Language row in the app's own
+Settings, which writes the same per-app locale through `LocaleManager` and lets the platform recreate
+the activity.
+
+Below Android 13 the interface follows the phone and nothing in the app can override it: those
+releases have no per-app language at all, and overriding it without AppCompat would mean a second UI
+toolkit in an app that has one. The Language row is therefore not drawn there — a control that cannot
+change anything is worse than its absence — and this is the documented answer to why a Spanish
+interface is not reachable on an English Android 12 phone. `LanguageConfigTest` keeps the config and
+the `values-*` trees from drifting apart, `LanguageSettingsTest` drives the row through the real
+Settings screen, and `LanguageBelowThirteenTest` proves the row is absent at API 30. No device has
+shown the system's own per-app language screen; the README's unverified table says so.
+
+This document remains the inventory, the judgement calls, and what is left of the extraction plan:
+the sections below are the record of the tree as it was, kept because the reasoning about what must
+not be extracted still governs the keys that now exist.
 
 The inventory was taken against `main` at `0df94ac` (v1.1, versionCode 5), and the line column is
 valid at that commit and nowhere else. Both UI files change often and this list will drift within a
