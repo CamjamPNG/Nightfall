@@ -51,8 +51,14 @@ jobs:
       # tests, 7m50s and 8m10s of job. Its 14 classes were 5m25s when they ran behind nothing else; now
       # they start beside nine sibling jobs, which is the number that matters. The cap is the worse of
       # the two plus two thirds, the rule `release.yml` uses: 13m36s, taken as 14.
+      #
+      # `gradle_with_retry.sh` runs the same command a second time for one shape only: the attempt
+      # wrote no failing test result and a `:compile…` or `:testClasses` task could not resolve a
+      # dependency because a repository answered 429, 5xx or dropped the connection. It never
+      # retries a failing test, a 404, a checksum or dependency-verification failure, or a compile
+      # error; the rules and their stub tests are in tools/ci/ and tools/tests/.
       - name: Core JVM tests, everything that is not an eight-hour render
-        run: ./gradlew --no-daemon :core:test -PwithoutNight
+        run: bash tools/ci/gradle_with_retry.sh ./gradlew --no-daemon :core:test -PwithoutNight
       # The count is the part that keeps the split honest rather than nominal. `core-night` deals out
       # whatever carries `@Category(Night::class)` a slice at a time, so it covers every tagged class
       # by construction; this step proves the two halves still add up to the whole module, and fails
@@ -96,7 +102,7 @@ jobs:
   # discovered list cannot miss one. At three tagged classes each shard currently holds exactly one.
   core-night:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
@@ -140,9 +146,14 @@ jobs:
           echo "tests=$flags" >> "$GITHUB_OUTPUT"
           echo "Shard ${{ matrix.shard }} of ${{ strategy.job-total }} runs:$names"
       # Measured in three runs of the split: the slowest shard is ThemedNightRunTest at 9m25s, 9m17s
-      # and 10m19s of job. The cap is the worst of those plus two thirds, as in `release.yml`:
-      # 17m12s, taken as 18. The 10m19s run was a slow one all round — `unit` took 9m27s and `api36`
+      # and 10m19s of job. The 10m19s run was a slow one all round — `unit` took 9m27s and `api36`
       # 11m17s in it — which is the case a cap has to cover rather than the median.
+      #
+      # The cap now covers two attempts, because this is the job a 429 burst already cost: job
+      # 141012596238 of run 46155973538 spent 15m51s failing to resolve `concentus-1.0.2` with no
+      # test result written at all, and passed on the next attempt. 15m51s of failed attempt +
+      # 10m19s of the slowest successful shard + 1m of checkout and setup = 27m10s, taken as 32.
+      # A cap sized for one attempt would cancel the retry this job exists to get.
       #
       # `$TESTS` is deliberately unquoted: it is a string of `--tests <class>` pairs built above, and
       # word splitting is what turns it back into Gradle arguments.
@@ -150,7 +161,7 @@ jobs:
         if: steps.share.outputs.empty != 'true'
         env:
           TESTS: ${{ steps.share.outputs.tests }}
-        run: ./gradlew --no-daemon :core:test $TESTS
+        run: bash tools/ci/gradle_with_retry.sh ./gradlew --no-daemon :core:test $TESTS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -209,8 +220,12 @@ jobs:
           gradle-version: '8.11.1'
       - name: Install Android SDK packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
+      # The Robolectric graph resolves here, which is a second place a 429 lands, and a lost
+      # download writes no test result at all. `gradle_with_retry.sh` retries exactly that once —
+      # 429, 5xx or a dropped connection while compilation could not resolve — and never a failing
+      # test, a 404, a checksum or dependency-verification failure.
       - name: App unit tests, ${{ matrix.flavour }} channel
-        run: ./gradlew --no-daemon :app:test${{ matrix.flavour }}DebugUnitTest
+        run: bash tools/ci/gradle_with_retry.sh ./gradlew --no-daemon :app:test${{ matrix.flavour }}DebugUnitTest
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -257,8 +272,10 @@ jobs:
           gradle-version: '8.11.1'
       - name: Install Android SDK packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
+      # A lost dependency stops the APK before lint runs; `gradle_with_retry.sh` retries that once
+      # and never a lint finding, a compile error, a 404 or a verification failure.
       - name: Assemble the debug APK and lint it
-        run: ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
+        run: bash tools/ci/gradle_with_retry.sh ./gradlew --no-daemon :app:assembleDebug :app:lintDebug
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -288,8 +305,10 @@ jobs:
         run: git fetch --depth=1 origin '+refs/tags/*:refs/tags/*'
       - name: Install Android SDK packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
+      # Two release classpaths resolve here; `gradle_with_retry.sh` retries a transient 429 or 5xx
+      # that stopped compilation once, and never a compile error, a 404 or a verification failure.
       - name: Assemble both channels' unsigned release APKs
-        run: ./gradlew --no-daemon :app:assembleGithubRelease :app:assembleFdroidRelease
+        run: bash tools/ci/gradle_with_retry.sh ./gradlew --no-daemon :app:assembleGithubRelease :app:assembleFdroidRelease
       - name: Validate store metadata, bundled audio and both channels
         run: python3 tools/check_release.py --apk app/build/outputs/apk/github/release/app-github-release-unsigned.apk --fdroid-apk app/build/outputs/apk/fdroid/release/app-fdroid-release-unsigned.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -339,8 +358,10 @@ jobs:
           gradle-version: '8.11.1'
       - name: Install Android SDK packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
+      # Same retry as `unit`, on the API 36 runtime: a transient fetch that stopped test
+      # compilation is retried once, a failing test never is.
       - name: App unit tests on the API 36 runtime
-        run: ./gradlew --no-daemon :app:testGithubDebugUnitTest :app:testFdroidDebugUnitTest -PnightfallRobolectricSdk=36
+        run: bash tools/ci/gradle_with_retry.sh ./gradlew --no-daemon :app:testGithubDebugUnitTest :app:testFdroidDebugUnitTest -PnightfallRobolectricSdk=36
       # The two Android 16 assertions skip themselves below API 36, so a job that lost the sandbox
       # property would still be green while measuring nothing. Fail instead.
       - name: The Android 16 assertions ran, rather than skipping
