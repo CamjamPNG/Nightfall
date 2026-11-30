@@ -404,6 +404,18 @@ class EnvironmentSource(
         // The bright band's top edge (a one-pole near 3 kHz) and the droplet tail's (-2 kHz): the bed
         // rolls off above the band water lives in, and a drop's click becomes a tap.
         val airCut = .34f + layer.brightness * .12f
+        // Wind and winter have one thing to keep out of the top octave rather than a whole band to
+        // serve: the rustle of air over whatever the wind is over, which rolls off around the
+        // kilohertz in every recording of it and was shipped flat to Nyquist. Moving water, a storm
+        // heard through its own rain and the air over a fire are duller still than rain on a roof,
+        // so their band is narrower than rain's.
+        val airCoefficient =
+            when {
+                kind == "wind" || kind == "winter" -> .18f + layer.brightness * .09f
+                kind == "water" -> .12f + layer.brightness * .07f
+                kind == "thunder" || kind == "fire" -> .20f + layer.brightness * .06f
+                else -> airCut
+            }
         val subCut = .02f
         val dropCut = .24f + layer.brightness * .08f
         val dropPitch = .018 + variant * .005
@@ -416,6 +428,12 @@ class EnvironmentSource(
         val fire = FIRES[variant.coerceIn(0, FIRES.lastIndex)]
         val bedCut = if (kind == "fire") fire.bedCut else cutoff
         val storm = kind == "thunder"
+        // A storm's rain bed: the dark body the rumble shares plus the air band above it. It was
+        // `w * .17f` against `low * .65f`, i.e. raw white noise, which is the defect the rain
+        // rebuild fixed one family over. The dry storm names keep the same air at a whisper.
+        val stormWet = storm && variant >= 3
+        val stormBody = if (stormWet) .65f else 0f
+        val stormAir = if (stormWet) .26f else .04f
         val thunderInterval = rate * (6f + (1 - layer.eventRate) * 65f)
         val transition =
             if (layer.weatherToRainMinutes > 0)
@@ -430,6 +448,12 @@ class EnvironmentSource(
             val w2 = n2.next(bedColor)
             low += bedCut * (w - low)
             low2 += bedCut * (w2 - low2)
+            // The bright band every textured family shares: what a body filter leaves behind, rolled
+            // off above the band the source lives in. It used to be the raw white sample with no top
+            // limit, so every bed in wind, winter, thunder, fire and water sat flat to Nyquist above
+            // its own knee. One update site, one coefficient per family, chosen per block.
+            airLow += airCoefficient * ((w - low) - airLow)
+            airLow2 += airCoefficient * ((w2 - low2) - airLow2)
             val slow = if (settings.dynamicWeather) .8f + .2f * Wave.sin(t * .008 + variant) else 1f
             if (--gustCountdown <= 0) {
                 gustTarget = .45f + rng.unit() * .40f
@@ -457,9 +481,9 @@ class EnvironmentSource(
                             6f *
                             (if (settings.lowDistraction) .5f else 1f) *
                             (1 - transition)
-                    val rain = if (variant >= 3) (w * .17f + low * .65f) else w * .025f
-                    l = th * (1 - eventPan) + rain + transition * w * .3f
-                    r = th * (1 + eventPan) + rain + transition * w2 * .3f
+                    val rain = low * stormBody + airLow * stormAir
+                    l = th * (1 - eventPan) + rain + transition * airLow * .45f
+                    r = th * (1 + eventPan) + rain + transition * airLow2 * .45f
                     eventEnergy = event * (1 - transition)
                 }
                 "fire" -> {
@@ -471,8 +495,10 @@ class EnvironmentSource(
                     val crack =
                         ring * Wave.sin(ringPhase) * (if (settings.lowDistraction) .65f else 1f)
                     ringPhase += fire.pitch
-                    l = low * fire.gain + crack + w * fire.air
-                    r = low2 * fire.gain + crack * .6f + w2 * fire.air
+                    // Air moving over a fire is hiss, but not hiss all the way to Nyquist: it is the
+                    // band above the bed's knee, which is what `airLow` is.
+                    l = low * fire.gain + crack + airLow * fire.air * 1.4f
+                    r = low2 * fire.gain + crack * .6f + airLow2 * fire.air * 1.4f
                 }
                 "rain" -> {
                     // The bed is pink rather than flat white, so its energy falls across the band
@@ -494,8 +520,6 @@ class EnvironmentSource(
                     dropLow += dropCut * (ring * Wave.sin(ringPhase) - dropLow)
                     subLow += subCut * (low - subLow)
                     subLow2 += subCut * (low2 - subLow2)
-                    airLow += airCut * ((w - low) - airLow)
-                    airLow2 += airCut * ((w2 - low2) - airLow2)
                     val weight =
                         when (variant) {
                             0 -> .3f
@@ -527,8 +551,10 @@ class EnvironmentSource(
                     if (rustlePhase > 2 * PI) rustlePhase -= 2 * PI
                     val rustleWave = .5f + .5f * Wave.sin(rustlePhase + gustLevel * 5.3 + variant)
                     val bed = gustLevel * (1f + rustle * rustleWave) * bedAmount
-                    l = (low * (1f + sub) * bed * 3.2f + (w - low) * rustle * rustleWave * .55f) + hit
-                    r = (low2 * (1f + sub) * bed * 3.2f + (w2 - low2) * rustle * rustleWave * .55f) +
+                    // The rustle band is band-limited like every other bright term here: wind above
+                    // its own knee falls with frequency, and this one used to run flat to Nyquist.
+                    l = (low * (1f + sub) * bed * 3.2f + airLow * rustle * rustleWave * .8f) + hit
+                    r = (low2 * (1f + sub) * bed * 3.2f + airLow2 * rustle * rustleWave * .8f) +
                         hit * .65f
                     if (whistle > 0f) {
                         l += Wave.sin(t * (120 + gustLevel * 35)) * whistle * gustLevel
@@ -538,8 +564,12 @@ class EnvironmentSource(
                 "water" -> {
                     val swell = .4f + swellDepth * (.5f + .5f * Wave.sin(t * swellRate)).pow(2)
                     val flutter = 1f + flutterDepth * Wave.sin(t * flutterRate + variant)
-                    l = (low * body + w * hiss) * swell * flutter
-                    r = (low2 * body + w2 * hiss) * swell * flutter
+                    // The spray is the band above the body's knee, not raw white noise over it: a
+                    // stream's top end falls away above the low kilohertz instead of sitting flat to
+                    // Nyquist, which is what made the family measure brighter than rain.
+                    val spray = hiss * 1.9f
+                    l = (low * body + airLow * spray) * swell * flutter
+                    r = (low2 * body + airLow2 * spray) * swell * flutter
                 }
                 "clock" -> {
                     val tick = (t % 1.0)

@@ -499,10 +499,10 @@ object Presets {
                             ),
                         120f to
                             listOf(
-                                "moderate-rain" to 1f,
-                                "rain-on-metal-roof" to .55f,
-                                "rolling-thunder" to .8f,
-                                "strong-wind" to .9f,
+                                "moderate-rain" to .55f,
+                                "rain-on-metal-roof" to .9f,
+                                "rolling-thunder" to .55f,
+                                "strong-wind" to .75f,
                             ),
                         240f to
                             listOf(

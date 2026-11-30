@@ -2,7 +2,7 @@
 
 Eight short clips of what the app sounds like, rendered offline by the same synthesis code the phone
 runs and then encoded. Every one is 48 kHz stereo, faded in and out over two seconds at each end,
-and together they are 1,306,777 bytes (1.25 MiB) of Opus.
+and together they are 1,295,800 bytes (1.24 MiB) of Opus.
 
 They are not recordings of a phone. Nothing here was captured from a speaker, no device decoder was
 involved, and the hardware path — Android's `MediaCodec`, an `AudioTrack`, a DAC, a pair of
@@ -13,14 +13,14 @@ is the part this repository can prove on a build machine.
 
 | Clip | What it is | Length | Peak | Loudness | Size |
 |---|---|---|---|---|---|
-| [nine-layer-dream.ogg](nine-layer-dream.ogg) | the Nine-Layer Dream preset | 30.0 s | −11.6 dBFS | −24.5 LUFS | 207,056 B |
-| [storm-that-passes.ogg](storm-that-passes.ogg) | Storm That Passes, its opening phase | 24.0 s | −13.8 dBFS | −24.8 LUFS | 164,256 B |
-| [heavy-rain-metal-roof-fire.ogg](heavy-rain-metal-roof-fire.ogg) | the phrase "heavy rain on a metal roof with a fire" | 24.0 s | −12.7 dBFS | −23.9 LUFS | 165,956 B |
-| [lo-fi-sleep-music.ogg](lo-fi-sleep-music.ogg) | the phrase "lo-fi sleep music" | 24.0 s | −20.6 dBFS | −30.3 LUFS | 207,654 B |
-| [rain-on-tent.ogg](rain-on-tent.ogg) | the phrase "rain on a tent" | 20.0 s | −20.4 dBFS | −30.2 LUFS | 137,515 B |
-| [ocean-waves.ogg](ocean-waves.ogg) | the phrase "ocean waves" | 20.0 s | −18.7 dBFS | −29.9 LUFS | 137,588 B |
-| [campfires.ogg](campfires.ogg) | the phrase "campfires" | 20.0 s | −17.0 dBFS | −30.0 LUFS | 139,192 B |
-| [brown-noise.ogg](brown-noise.ogg) | the phrase "brown noise" | 20.0 s | −15.1 dBFS | −30.2 LUFS | 138,519 B |
+| [nine-layer-dream.ogg](nine-layer-dream.ogg) | the Nine-Layer Dream preset | 30.0 s | −10.2 dBFS | −24.7 LUFS | 206,767 B |
+| [storm-that-passes.ogg](storm-that-passes.ogg) | Storm That Passes, its opening phase | 24.0 s | −13.5 dBFS | −25.0 LUFS | 163,036 B |
+| [heavy-rain-metal-roof-fire.ogg](heavy-rain-metal-roof-fire.ogg) | the phrase "heavy rain on a metal roof with a fire" | 24.0 s | −12.9 dBFS | −23.9 LUFS | 165,864 B |
+| [lo-fi-sleep-music.ogg](lo-fi-sleep-music.ogg) | the phrase "lo-fi sleep music" | 24.0 s | −20.4 dBFS | −30.3 LUFS | 207,654 B |
+| [rain-on-tent.ogg](rain-on-tent.ogg) | the phrase "rain on a tent" | 20.0 s | −19.2 dBFS | −30.1 LUFS | 137,515 B |
+| [ocean-waves.ogg](ocean-waves.ogg) | the phrase "ocean waves" | 20.0 s | −16.9 dBFS | −30.0 LUFS | 137,411 B |
+| [campfires.ogg](campfires.ogg) | the phrase "campfires" | 20.0 s | −17.0 dBFS | −29.9 LUFS | 139,034 B |
+| [brown-noise.ogg](brown-noise.ogg) | the phrase "brown noise" | 20.0 s | −15.1 dBFS | −30.1 LUFS | 138,519 B |
 
 Peak and loudness are measured on the render, before encoding. Opus moves the integrated loudness by
 at most 0.6 LU and does not move the sample peak; a true-peak meter on the encoded file reads up to
@@ -85,7 +85,7 @@ anything. `NIGHTFALL_SAMPLE_BITRATE=96k` changes the bitrate if a future codec o
 tradeoff warrants it.
 
 Run from a pristine tree of this commit — `git archive`, no build directory, the clips deleted
-first — it reproduced all eight files at the same byte lengths (1,306,777 in total) and the same
+first — it reproduced all eight files at the same byte lengths (1,295,800 in total) and the same
 measurements. The bytes themselves are not bit-identical from run to run: the Opus encoder is not
 reproducible across processes, so the encoder's own output differs while the render under it does not.
 

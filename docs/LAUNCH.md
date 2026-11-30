@@ -71,7 +71,7 @@ an app cannot phone home, and they notice when a mixer labels synthesized rain a
 a field recording.
 
 The secondary audience reads or changes the DSP: the audio engine is a Kotlin
-module with no Android dependency and 132 tests. Most of them finish in seconds;
+module with no Android dependency and 140 tests. Most of them finish in seconds;
 `NightRunTest`, `ThemedNightRunTest` and `EndlessNightRunTest` render whole eight-hour nights
 through the real render path, and they are where the suite's minutes go.
 
@@ -92,7 +92,7 @@ command that produced it, because a number without one is a number nobody re-che
 | Payload split | 10,089,142 bytes of Opus in seven `.nfop` containers under `assets/audio` (9.6 MiB), 3,138,552 bytes of dex (3.0 MiB, R8-minified), 17,208 bytes of native libraries | `unzip -l Nightfall-2.6.2-arm64-v8a.apk`, summed over `assets/audio/*`, `classes.dex` and `lib/` |
 | Audio format | 7 recordings, mono 24 kHz captured, cycles 180.5–240 s with a 1 s overlap, resampled into the 48 kHz mix. Shipped as Opus containers since 1.12 (`OpusFile` parses them, `MediaCodec` decodes each read head, ahead of the render path); 1.11 and earlier carried raw PCM at 77,449,472 bytes | the entry sizes in the published APK; `Sources.kt` (`RecordingSource`, `OVERLAP`); `OpusStream.kt` |
 | Catalogue | 106 sounds, 105 playable — one is declared and disabled rather than filled with substitute audio — in ten categories, plus 25 presets, four of which are themed nights | `docs/LOCALIZATION.md` Appendix A (one row per sound), `core/src/main/kotlin/dev/nightfall/core/Library.kt`; the `jshell` command in `docs/launch/README.md` prints it |
-| Sample clips | 8 clips, 1,306,777 bytes of Opus, rendered by the app's own engine and playable in a browser before installing anything | `docs/samples/`, `docs/samples/README.md` |
+| Sample clips | 8 clips, 1,295,800 bytes of Opus, rendered by the app's own engine and playable in a browser before installing anything | `docs/samples/`, `docs/samples/README.md` |
 | Permissions, `github` | `INTERNET`, `ACCESS_NETWORK_STATE`, `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION`, plus foreground service, media-playback foreground type, notifications and wake lock — read out of the published `v2.6.2` `arm64-v8a` APK | `tools/check_release.py --apk` on the downloaded asset; `app/src/github/AndroidManifest.xml` |
 | Permissions, `fdroid` | the same four are `tools:node="remove"`d, and the published `fdroid-universal` APK declares none of them and carries no class from the updater package | `tools/check_release.py --fdroid-apk` on the downloaded asset — both lists empty |
 | Mapping files | each release attaches one R8 `mapping.txt` per channel: `Nightfall-<version>-github-mapping.txt` and `-fdroid-mapping.txt`. `v2.6.2` has both (36,161,306 and 34,870,566 bytes) | `gh release view v2.6.2 --json assets` |
@@ -111,9 +111,9 @@ two cannot disagree with each other or with the code:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `app/src/test` | 109 | 109 | 0 | 0 | 99 | 10 | 0 |
 | `app/src/testGithub` | 93 | 93 | 0 | 0 | 24 | 69 | 0 |
-| `core/src/test` | 132 | 131 | 1 | 0 | 0 | 132 | 0 |
+| `core/src/test` | 140 | 139 | 1 | 0 | 0 | 140 | 0 |
 | `tools/tests` | 159 | 159 | 0 | 0 | 0 | 0 | 159 |
-| **Total** | 493 | 492 | 1 | 0 | 123 | 211 | 159 |
+| **Total** | 501 | 500 | 1 | 0 | 123 | 219 | 159 |
 <!-- test-counts:end -->
 
 `python3 tools/count_tests.py --files` prints a row per file, so a count can be traced to
@@ -334,7 +334,7 @@ Each claim is checkable in the repository and each has its limit stated next to 
 | --- | --- | --- |
 | Playback needs no network, in either build | `PRIVACY.md`; the `fdroid` channel removes `INTERNET`, `ACCESS_NETWORK_STATE`, `REQUEST_INSTALL_PACKAGES` and `UPDATE_PACKAGES_WITHOUT_USER_ACTION` (`app/src/fdroid/AndroidManifest.xml`), and `tools/check_release.py` fails a release if either channel's permissions drift | The GitHub APK *does* have `INTERNET`, for its own update check; the claim is about playback and about the F-Droid build, not about every download |
 | The update channel is bounded, and it never interrupts a night | `README.md` "Updates"; `PRIVACY.md`: one manifest read at most every six hours after a successful check and never more than once every fifteen minutes, no upload; an install is refused while audio is playing or while playback state is unknown (`UpdateAutomation.mayInstallNow`) and waits for the stop | Installing needs no tap by default. The automatic check can be switched off, but *Check for updates* stays, so a check is always something the app can be made to do; it is still a network call from an app whose selling point is not making them, and no automatic update has been watched on a phone |
-| A DSP core with real tests | 132 JVM tests in `core/src/test/` (131 execute; the calibration generator is opt-in), free of Android dependencies, three of which render eight-hour nights | Tests prove signal behavior, not that it sounds good to you |
+| A DSP core with real tests | 140 JVM tests in `core/src/test/` (139 execute; the calibration generator is opt-in), free of Android dependencies, three of which render eight-hour nights | Tests prove signal behavior, not that it sounds good to you |
 | A sentence becomes a mix, on the device | `LocalPhraseInterpreter`; `Samples.kt` renders each documented phrase and refuses one that would not parse, and the eight clips in `docs/samples/` include four built from phrases | It is a small local parser over the catalogue, not a language model: a phrase that matches nothing says so rather than inventing a mix, and nobody has heard the result on a phone |
 | No layer-count cap, and measured capacity instead | `MixerTest` no-cap case; the render-budget warning on Home | Your phone has finite CPU; a heavy mix can still underrun |
 | Endless night and themed nights | Eight-hour renders in `core`; endless night's worst hour-to-hour level difference is 0.22 LU, a themed night lands within 0.01 dB of the same mix with its plan off, and the closest two phases inside a theme are 0.88 dB apart by band profile | Those are level and spectrum measurements. No ear has heard a whole night of either on a phone |
