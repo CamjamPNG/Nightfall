@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.11 — 2026-11-30
+
+- sounds: stop the wind, winter, storm, fire and water beds running flat to Nyquist (#69)
+
 ## 2.10 — 2026-11-30
 
 - sounds: rebuild the rain bed on a tilted pink source and soften the drops (#68)
