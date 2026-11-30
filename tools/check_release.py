@@ -4,6 +4,7 @@
 import argparse, hashlib, json, pathlib, re, struct, subprocess, sys, zipfile
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
+import assemble_site  # noqa: E402  the landing page states only numbers a release or this tree supplies
 import check_localization  # noqa: E402  the Spanish catalogue is compared with values/ from this tree
 import count_tests  # noqa: E402  the test counts are generated from this tree, so they cannot drift
 import nfop  # noqa: E402  the container is shared with the encoder, so the checks cannot drift apart
@@ -32,6 +33,10 @@ count_tests.require_all()
 # The other half of the hardcoded-copy guard: a string added to values/ without a Spanish translation
 # is a locale that is visibly unfinished, and nothing else in the build compares the two trees.
 check_localization.require_all()
+# The landing page is published copy the same way the store listing is, and it used to advertise a
+# release two versions behind. Its version, APK count and download sizes are tokens the assembly
+# fills from one release; this refuses the tree where somebody typed one back in.
+assemble_site.check_template((ROOT / 'docs/site/index.html').read_text())
 meta=ROOT/'fastlane/metadata/android/en-US'
 require(0<len((meta/'title.txt').read_text().strip())<=50,'Invalid store title')
 summary=(meta/'short_description.txt').read_text().strip()

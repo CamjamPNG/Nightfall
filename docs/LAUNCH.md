@@ -112,8 +112,8 @@ two cannot disagree with each other or with the code:
 | `app/src/test` | 109 | 109 | 0 | 0 | 99 | 10 | 0 |
 | `app/src/testGithub` | 93 | 93 | 0 | 0 | 24 | 69 | 0 |
 | `core/src/test` | 132 | 131 | 1 | 0 | 0 | 132 | 0 |
-| `tools/tests` | 131 | 131 | 0 | 0 | 0 | 0 | 131 |
-| **Total** | 465 | 464 | 1 | 0 | 123 | 211 | 131 |
+| `tools/tests` | 159 | 159 | 0 | 0 | 0 | 0 | 159 |
+| **Total** | 493 | 492 | 1 | 0 | 123 | 211 | 159 |
 <!-- test-counts:end -->
 
 `python3 tools/count_tests.py --files` prints a row per file, so a count can be traced to

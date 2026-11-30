@@ -40,6 +40,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+      - name: Resolve the release this page describes
+        id: page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The landing page states a version, an APK count and one size per download, and it may
+          # only state what a published release actually carries. Reading the newest release here is
+          # what keeps the page from advertising whichever release it was last edited against.
+          if ! TAG=$(gh release list --limit 1 --exclude-drafts --json tagName --jq '.[0].tagName'); then
+            echo "::error::Could not read the newest published release, so the landing page cannot state a version. Nothing was published; the last good site stands."
+            exit 1
+          fi
+          if [ -z "$TAG" ]; then
+            echo "::error::No published release exists, so there is no release for the landing page to describe. Nothing was published."
+            exit 1
+          fi
+          if ! gh release view "$TAG" --json tagName,url,assets > "$RUNNER_TEMP/release.json"; then
+            echo "::error::Could not read $TAG's assets, so the landing page cannot state their sizes. Nothing was published."
+            exit 1
+          fi
+          echo "The landing page describes $TAG"
       - name: Download the published APKs
         id: pick
         env:
@@ -92,36 +113,53 @@ jobs:
             echo "::warning::No release in the requested window publishes an F-Droid-channel APK, so this deploy carries the landing page alone. Skipped:${SKIPPED:- none}."
             echo 'indexable=false' >> "$GITHUB_OUTPUT"
           fi
-      - name: Check the repository signing key
-        if: steps.pick.outputs.indexable == 'true'
+      - name: Decide what this deploy may publish
+        id: channel
         env:
           KEYSTORE_BASE64: ${{ secrets.FDROID_REPO_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.FDROID_REPO_KEYSTORE_PASSWORD }}
+          INDEXABLE: ${{ steps.pick.outputs.indexable }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo '::error::Add FDROID_REPO_KEYSTORE_BASE64 and FDROID_REPO_KEYSTORE_PASSWORD in repository Actions secrets. See docs/FDROID.md. The index will never be published unsigned.'
-            exit 1
+          # The repository index and the landing page are one Pages artifact, so publishing the page
+          # replaces the repository with it. That is safe only while no index is being served: with a
+          # key configured the index is always rebuilt, and without one the tool is told what the
+          # documented address answers right now. 404/410 means nothing is served there; any other
+          # answer, including a probe that never completed, refuses the deploy rather than trusting a
+          # published repository to a guess. tools/site_deploy.py holds that decision and its tests.
+          KEYSTORE=false
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then KEYSTORE=true; fi
+          STATUS=none
+          if [ "$INDEXABLE" = "true" ] && [ "$KEYSTORE" = "false" ]; then
+            INDEX_URL=https://camjampng.github.io/Nightfall/fdroid/repo/index-v1.jar
+            STATUS=$(curl --silent --show-error --location --max-time 20 --output /dev/null \
+              --write-out '%{http_code}' "$INDEX_URL") || STATUS=000
+            [ -n "$STATUS" ] || STATUS=000
+            echo "The documented index answered HTTP $STATUS"
           fi
-          umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/fdroid-repo.p12"
-          echo "FDROID_REPO_KEYSTORE=$RUNNER_TEMP/fdroid-repo.p12" >> "$GITHUB_ENV"
+          PLAN=$(python3 tools/site_deploy.py --indexable "$INDEXABLE" --keystore "$KEYSTORE" \
+            --index-status "$STATUS" --github-output "$GITHUB_OUTPUT")
+          if [ "$PLAN" = "index" ]; then
+            umask 077
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/fdroid-repo.p12"
+            echo "FDROID_REPO_KEYSTORE=$RUNNER_TEMP/fdroid-repo.p12" >> "$GITHUB_ENV"
+          fi
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
-        if: steps.pick.outputs.indexable == 'true'
+        if: steps.channel.outputs.plan == 'index'
         with:
           distribution: temurin
           java-version: '21'
       - name: Install fdroidserver
-        if: steps.pick.outputs.indexable == 'true'
+        if: steps.channel.outputs.plan == 'index'
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet --disable-pip-version-check fdroidserver==2.4.5
           echo "FDROID_BIN=$RUNNER_TEMP/venv/bin/fdroid" >> "$GITHUB_ENV"
       - name: Install apksigner
-        if: steps.pick.outputs.indexable == 'true'
+        if: steps.channel.outputs.plan == 'index'
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
       - name: Generate and verify the signed index
-        if: steps.pick.outputs.indexable == 'true'
+        if: steps.channel.outputs.plan == 'index'
         env:
           FDROID_REPO_KEYSTORE_PASSWORD: ${{ secrets.FDROID_REPO_KEYSTORE_PASSWORD }}
         run: |
@@ -131,13 +169,13 @@ jobs:
             --out "$RUNNER_TEMP/fdroid" --keep 2 --summary "$RUNNER_TEMP/fdroid-index.json"
       - name: Assemble the single Pages artifact
         env:
-          INDEXABLE: ${{ steps.pick.outputs.indexable }}
+          PLAN: ${{ steps.channel.outputs.plan }}
         run: |
-          if [ "$INDEXABLE" = "true" ]; then
-            python3 tools/assemble_site.py --repo "$RUNNER_TEMP/fdroid/repo" \
-              --summary "$RUNNER_TEMP/fdroid-index.json" --out site
+          if [ "$PLAN" = "index" ]; then
+            python3 tools/assemble_site.py --release "$RUNNER_TEMP/release.json" \
+              --repo "$RUNNER_TEMP/fdroid/repo" --summary "$RUNNER_TEMP/fdroid-index.json" --out site
           else
-            python3 tools/assemble_site.py --out site
+            python3 tools/assemble_site.py --release "$RUNNER_TEMP/release.json" --out site
           fi
           du -sh site
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
