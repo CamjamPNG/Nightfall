@@ -1,0 +1,2 @@
+- sounds: rebuild the rain bed on a tilted pink source and soften the drops (#68)
+- feat: generate the landing page from the release it describes (#67)

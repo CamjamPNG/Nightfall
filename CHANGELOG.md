@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.10 — 2026-11-30
+
+- sounds: rebuild the rain bed on a tilted pink source and soften the drops (#68)
+- feat: generate the landing page from the release it describes (#67)
+
 ## 2.9 — 2026-11-29
 
 - feat: let people choose the app's language, not only inherit the phone's (#65)
