@@ -322,6 +322,33 @@ object CatalogueMetrics {
         }
     }
 
+    /**
+     * Least-squares slope of the one-third-octave band energies, in dB per octave, over the bands
+     * between [low] and [high]. The rain work quoted its slope this way, so a family measured here is
+     * comparable to the rain table: positive means the texture's energy rises with frequency (the
+     * signature of a bed that is flat to Nyquist), negative means it falls.
+     */
+    fun slopeDbPerOctave(signal: M.Signal, low: Double = 500.0, high: Double = 16000.0): Double {
+        val profile = bandProfile(signal)
+        var n = 0
+        var sx = 0.0
+        var sy = 0.0
+        var sxx = 0.0
+        var sxy = 0.0
+        for (i in thirdOctave.indices) {
+            val f = thirdOctave[i]
+            if (f < low || f > high || profile[i] <= -89.0) continue
+            val x = log2(f)
+            n++
+            sx += x
+            sy += profile[i]
+            sxx += x * x
+            sxy += x * profile[i]
+        }
+        val denom = n * sxx - sx * sx
+        return if (n < 2 || abs(denom) < 1e-9) 0.0 else (n * sxy - sx * sy) / denom
+    }
+
     fun bandDistance(a: DoubleArray, b: DoubleArray): Double {
         var sum = 0.0
         for (i in a.indices) sum += abs(a[i] - b[i])

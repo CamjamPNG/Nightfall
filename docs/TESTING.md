@@ -107,7 +107,7 @@
   rejection of duplicate versions and preservation of code/audio in ABI options.
   Signed APK variants are additionally checked with Android's apksigner, aapt,
   zipalign and source-tag audio hashes before publication.
-- 132 deterministic JVM/core tests pass (131 executed, 1 skipped by design: the
+- 140 deterministic JVM/core tests pass (139 executed, 1 skipped by design: the
   opt-in `NIGHTFALL_CALIBRATE=1` level-calibration generator). Three of them
   (`NightRunTest`, `ThemedNightRunTest`, `EndlessNightRunTest`) render a whole eight-hour
   night through the real render path. They cover nine
@@ -117,7 +117,11 @@
   plus the loudness ledger and per-source level calibration, which re-measures every
   catalogue entry and fails when a stored trim has drifted from it, true-peak ceiling,
   zero per-block allocation, click size at layer add/remove, loop seams on the
-  bundled recordings, spectral slope, DC offset and tuning in cents.
+  bundled recordings, spectral slope, DC offset and tuning in cents. `RainSpectrumTest`
+  and `FamilySpectrumTest` hold the synthesized families to a spectrum: rain to a
+  published peak in the low kilohertz, and wind, winter, thunder, fire and water to
+  the band each physical source occupies, which is what stops a bed drifting back to
+  noise that is flat to Nyquist.
 - Endless night is measured rather than described. Its schedule is a function of rendered frames, so
   the tests hold it directly: the same seed renders bit-identical output and another seed differs; the
   pattern does not repeat at any lag (a repeat would agree at one lag far more than at the lags either

@@ -92,7 +92,7 @@ object Samples {
                 "Nine-Layer Dream",
                 "the Nine-Layer Dream preset",
                 30.0,
-                -11.55,
+                -11.11,
                 preset("nine-layer-dream"),
             ),
             clip(
@@ -100,7 +100,7 @@ object Samples {
                 "Storm That Passes, opening phase",
                 "the Storm That Passes themed night, from second zero",
                 24.0,
-                -13.84,
+                -13.68,
                 preset("storm-that-passes"),
             ),
             clip(
@@ -111,8 +111,8 @@ object Samples {
                 -20.40,
                 phrase("rain on a tent"),
             ),
-            clip("ocean-waves", "Ocean waves", "the phrase \"ocean waves\"", 20.0, -18.74, phrase("ocean waves")),
-            clip("campfires", "Campfires", "the phrase \"campfires\"", 20.0, -17.02, phrase("campfires")),
+            clip("ocean-waves", "Ocean waves", "the phrase \"ocean waves\"", 20.0, -17.48, phrase("ocean waves")),
+            clip("campfires", "Campfires", "the phrase \"campfires\"", 20.0, -16.92, phrase("campfires")),
             clip("brown-noise", "Brown noise", "the phrase \"brown noise\"", 20.0, -15.13, phrase("brown noise")),
             clip(
                 "lo-fi-sleep-music",
@@ -127,7 +127,7 @@ object Samples {
                 "Heavy rain on a metal roof, with a fire",
                 "the phrase \"heavy rain on a metal roof with a fire\"",
                 24.0,
-                -12.65,
+                -12.53,
                 phrase("heavy rain on a metal roof with a fire"),
             ),
         )
