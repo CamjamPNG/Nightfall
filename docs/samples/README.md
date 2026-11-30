@@ -13,11 +13,11 @@ is the part this repository can prove on a build machine.
 
 | Clip | What it is | Length | Peak | Loudness | Size |
 |---|---|---|---|---|---|
-| [nine-layer-dream.ogg](nine-layer-dream.ogg) | the Nine-Layer Dream preset | 30.0 s | −11.1 dBFS | −24.5 LUFS | 207,887 B |
-| [storm-that-passes.ogg](storm-that-passes.ogg) | Storm That Passes, its opening phase | 24.0 s | −15.3 dBFS | −24.8 LUFS | 164,510 B |
-| [heavy-rain-metal-roof-fire.ogg](heavy-rain-metal-roof-fire.ogg) | the phrase "heavy rain on a metal roof with a fire" | 24.0 s | −14.3 dBFS | −23.9 LUFS | 170,653 B |
+| [nine-layer-dream.ogg](nine-layer-dream.ogg) | the Nine-Layer Dream preset | 30.0 s | −11.6 dBFS | −24.5 LUFS | 207,056 B |
+| [storm-that-passes.ogg](storm-that-passes.ogg) | Storm That Passes, its opening phase | 24.0 s | −13.8 dBFS | −24.8 LUFS | 164,256 B |
+| [heavy-rain-metal-roof-fire.ogg](heavy-rain-metal-roof-fire.ogg) | the phrase "heavy rain on a metal roof with a fire" | 24.0 s | −12.7 dBFS | −23.9 LUFS | 165,956 B |
 | [lo-fi-sleep-music.ogg](lo-fi-sleep-music.ogg) | the phrase "lo-fi sleep music" | 24.0 s | −20.6 dBFS | −30.3 LUFS | 207,654 B |
-| [rain-on-tent.ogg](rain-on-tent.ogg) | the phrase "rain on a tent" | 20.0 s | −23.9 dBFS | −30.1 LUFS | 140,774 B |
+| [rain-on-tent.ogg](rain-on-tent.ogg) | the phrase "rain on a tent" | 20.0 s | −20.4 dBFS | −30.2 LUFS | 137,515 B |
 | [ocean-waves.ogg](ocean-waves.ogg) | the phrase "ocean waves" | 20.0 s | −18.7 dBFS | −29.9 LUFS | 137,588 B |
 | [campfires.ogg](campfires.ogg) | the phrase "campfires" | 20.0 s | −17.0 dBFS | −30.0 LUFS | 139,192 B |
 | [brown-noise.ogg](brown-noise.ogg) | the phrase "brown noise" | 20.0 s | −15.1 dBFS | −30.2 LUFS | 138,519 B |

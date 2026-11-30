@@ -463,8 +463,11 @@ object Presets {
             // Bundled recordings and the binaural tone that no earlier preset reached.
             p("Summer Night", "crickets" to .80f, "frogs" to .66f, "nighttime-forest" to .55f)
                 .at(.43f),
+            // The rain bed is a pinker, peakier signal than it was at the same loudness, so this
+            // preset's master carries half a decibel less: measured by `NightRunTest`, which renders
+            // eight hours of it and fails if the limiter ever engages.
             p("City Rain", "distant-city-rain" to .71f, "moderate-rain" to .54f, "distant-train" to .42f)
-                .at(.48f),
+                .at(.45f),
             p("Coffee Shop", "soft-coffee-shop-ambience" to .73f, "quiet-library" to .51f, "distant-city-rain" to .37f)
                 .at(.48f),
             p("Dawn Birds", "forest-birds" to .90f, "wind-in-leaves" to .68f).at(.42f),
@@ -534,12 +537,16 @@ object Presets {
                                 "rain-on-window" to .6f,
                                 "rain-on-leaves" to .5f,
                             ),
+                        // The second phase is a window-led drizzle over a distant wash rather than
+                        // the opening's moderate rain at another balance: with every rain name now
+                        // built on the same tilted bed, two phases of the same three names sat
+                        // 0.4 dB apart by band profile, which `ThemedNightTest` refuses.
                         90f to
                             listOf(
                                 "rain-on-window" to 1f,
-                                "moderate-rain" to .5f,
-                                "rain-on-leaves" to .4f,
-                                "light-drizzle" to .3f,
+                                "rain-on-leaves" to .5f,
+                                "rain-over-distant-ocean" to .6f,
+                                "light-drizzle" to .4f,
                             ),
                         210f to
                             listOf(
