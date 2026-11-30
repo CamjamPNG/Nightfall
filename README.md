@@ -42,7 +42,7 @@ current:
   *Forest Dusk* and *Fire That Burns Down* do the same in their own families. Each phase takes
   over across three minutes, and the night keeps the loudness you set: over eight hours the whole
   night lands within 0.01 dB of the same mix with its plan switched off. Every phase is also its own
-  texture — the closest pair inside a theme is 0.6 dB apart by band profile. Nobody has listened to
+  texture — the closest pair inside a theme is 0.88 dB apart by band profile. Nobody has listened to
   one yet, so that is a measurement and not a verdict.
 - **A home-screen play/pause widget** that drives the app's own media session, so its state
   follows what is playing rather than the last tap, and **a Quick Settings tile** offering the
