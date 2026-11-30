@@ -158,8 +158,12 @@ object CatalogueMetrics {
         }
     }
 
-    /** Energy per 1/3-octave band in dB relative to the loudest, Hann-windowed, up to 16 windows. */
-    fun bandProfile(signal: M.Signal): DoubleArray {
+    /**
+     * Hann-windowed mean power spectrum of the mono mix, up to Nyquist: the one analysis every
+     * spectral figure below is taken from, so a centroid, a band share and a band profile cannot
+     * disagree about what the signal contains.
+     */
+    private fun power(signal: M.Signal): DoubleArray {
         val mono = signal.mono()
         val window = DoubleArray(FFT) { .5 - .5 * cos(2.0 * PI * it / FFT) }
         val power = DoubleArray(FFT / 2 + 1)
@@ -175,6 +179,117 @@ object CatalogueMetrics {
             windows++
             start += FFT
         }
+        return power
+    }
+
+    /** Energy between two frequencies, in the mean power spectrum's own units. */
+    private fun powerBetween(power: DoubleArray, low: Double, high: Double): Double {
+        val binHz = M.RATE.toDouble() / FFT
+        var k = ceil(max(low, 0.0) / binHz).toInt()
+        val last = floor(min(high, M.RATE / 2.0) / binHz).toInt().coerceAtMost(power.size - 1)
+        var sum = 0.0
+        while (k <= last) {
+            sum += power[k]
+            k++
+        }
+        return sum
+    }
+
+    /** Share of the total energy between two frequencies. */
+    fun bandShare(signal: M.Signal, low: Double, high: Double): Double {
+        val power = power(signal)
+        val total = powerBetween(power, 1.0, M.RATE / 2.0)
+        return if (total <= 0.0) 0.0 else powerBetween(power, low, high) / total
+    }
+
+    /** Share of the total energy above [above] Hz. White noise is 1 - f/Nyquist. */
+    fun highBandShare(signal: M.Signal, above: Double = 5000.0) =
+        bandShare(signal, above, M.RATE / 2.0)
+
+    /** Centre of the loudest third-octave band, in Hz: where a texture's energy actually sits. */
+    fun loudestBandHz(signal: M.Signal): Double {
+        val profile = bandProfile(signal)
+        return thirdOctave[profile.indices.maxBy { profile[it] }]
+    }
+
+    /** Energy in [numHz] over the energy in [denHz]: the mid-to-low-mid balance of a texture. */
+    fun bandRatio(
+        signal: M.Signal,
+        numLow: Double,
+        numHigh: Double,
+        denLow: Double,
+        denHigh: Double,
+    ): Double {
+        val power = power(signal)
+        val below = powerBetween(power, denLow, denHigh)
+        return if (below <= 0.0) Double.MAX_VALUE else powerBetween(power, numLow, numHigh) / below
+    }
+
+    /** Amplitude-weighted mean frequency, in Hz: the single number a bright bed raises. */
+    fun spectralCentroid(signal: M.Signal): Double {
+        val power = power(signal)
+        val binHz = M.RATE.toDouble() / FFT
+        var weighted = 0.0
+        var total = 0.0
+        for (k in 1 until power.size) {
+            weighted += power[k] * k * binHz
+            total += power[k]
+        }
+        return if (total <= 0.0) 0.0 else weighted / total
+    }
+
+    /** Peak over RMS of the mono mix, in dB: how much a texture leans on its transients. */
+    fun crestFactorDb(signal: M.Signal): Double {
+        val mono = signal.mono()
+        var peak = 0.0
+        var sum = 0.0
+        for (v in mono) {
+            peak = max(peak, abs(v.toDouble()))
+            sum += v.toDouble() * v
+        }
+        val rms = sqrt(sum / mono.size.coerceAtLeast(1))
+        return if (rms <= 0.0) 0.0 else 20 * log10(peak / rms)
+    }
+
+    /**
+     * Mean attack time, in ms, of the transients an envelope shows.
+     *
+     * The envelope is summed over 1 ms hops. An event starts on a frame that crosses 6 dB above the
+     * running 200 ms median having been below it on the previous frame; its attack runs from the
+     * crossing to the highest frame in the next 15 ms. Dense textures fire many events and this
+     * averages their slopes, which is the property a softened transient changes: an impulse crosses
+     * in one hop, a lowpassed decay takes several. Returns 0 when nothing crosses.
+     */
+    fun meanAttackMs(signal: M.Signal, hopMs: Int = 1, aboveDb: Double = 6.0): Double {
+        val hop = M.RATE * hopMs / 1000
+        val mono = signal.mono()
+        val envelope = ArrayList<Double>(mono.size / hop + 1)
+        var start = 0
+        while (start + hop <= mono.size) {
+            var sum = 0.0
+            for (i in start until start + hop) sum += mono[i].toDouble() * mono[i]
+            envelope += 10 * log10(max(sum / hop, 1e-20))
+            start += hop
+        }
+        if (envelope.size < 201) return 0.0
+        val medianRun = 200
+        val attacks = ArrayList<Double>()
+        val search = 15
+        for (i in medianRun until envelope.size - search) {
+            val gate = (i - medianRun until i).map { envelope[it] }.sorted()[medianRun / 2] + aboveDb
+            if (envelope[i] <= gate || envelope[i - 1] > gate) continue
+            var peakAt = i
+            for (j in i + 1..i + search) if (envelope[j] > envelope[peakAt]) peakAt = j
+            var onset = peakAt
+            while (onset > 0 && envelope[onset - 1] < envelope[onset]) onset--
+            attacks += (peakAt - onset) * hopMs.toDouble()
+        }
+        return if (attacks.isEmpty()) 0.0 else attacks.average()
+    }
+
+    /** Energy per 1/3-octave band in dB relative to the loudest, Hann-windowed, up to 16 windows. */
+    fun bandProfile(signal: M.Signal): DoubleArray {
+        val power = power(signal)
         val binHz = M.RATE.toDouble() / FFT
         val raw =
             DoubleArray(thirdOctave.size) { b ->
@@ -191,6 +306,19 @@ object CatalogueMetrics {
         val peak = raw.max()
         return DoubleArray(raw.size) {
             if (raw[it] <= 0.0 || peak <= 0.0) -90.0 else 10 * log10(raw[it] / peak)
+        }
+    }
+
+    /** The third-octave centres a report prints, chosen to span 60 Hz to 16 kHz in ten steps. */
+    val reportBands =
+        doubleArrayOf(63.0, 125.0, 250.0, 500.0, 1000.0, 1600.0, 2500.0, 4000.0, 6300.0, 10000.0, 16000.0)
+
+    /** [bandProfile] read at [reportBands]: dB per third octave relative to the loudest band. */
+    fun reportProfile(signal: M.Signal): DoubleArray {
+        val profile = bandProfile(signal)
+        return DoubleArray(reportBands.size) { b ->
+            val index = thirdOctave.indexOfFirst { it == reportBands[b] }
+            profile[index]
         }
     }
 

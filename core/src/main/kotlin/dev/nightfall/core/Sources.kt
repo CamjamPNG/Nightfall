@@ -181,6 +181,12 @@ class EnvironmentSource(
     private var rustlePhase = 0.0
     private var ring = 0f
     private var ringPhase = 0.0
+    private var airLow = 0f
+    private var airLow2 = 0f
+    private var subLow = 0f
+    private var subLow2 = 0f
+    private var dropLow = 0f
+    private var dropRate = .03
     private var eventDecay = .9999f
     private var gust = .65f
     private var gustTarget = .65f
@@ -196,7 +202,13 @@ class EnvironmentSource(
         settings: Settings,
     ) {
         val baseCutoff =
-            if (kind == "wind" || kind == "winter") .008f + layer.brightness * .025f else .06f
+            when {
+                kind == "wind" || kind == "winter" -> .008f + layer.brightness * .025f
+                // Rain's body has to reach the low kilohertz: a knee at 460 Hz left the whole mid band
+                // to raw white noise, and that is the band a real rainfall spectrum peaks in.
+                kind == "rain" -> .16f + layer.brightness * .08f
+                else -> .06f
+            }
         // Each water name is its own bed rather than one shared texture with two slopes: swell rate
         // and depth, how much of the band is body against hiss, a flutter on top, and a low wash. The
         // constants are chosen once per block, not per sample, so the loop stays free of branches.
@@ -364,10 +376,41 @@ class EnvironmentSource(
                     9 -> .26f
                     else -> .62f
                 }
-        val cutoff = if (kind == "wind" || kind == "winter") baseCutoff * tilt else baseCutoff
+        // Each rain name's own body knee, on top of the layer's brightness: a window is muffled, a
+        // metal roof rings higher, a distant shower is duller still. Without this every rain name
+        // shared one spectrum and differed only by drop rate and level.
+        val rainKnee =
+            when (variant) {
+                0 -> 1.3f
+                2 -> .85f
+                3 -> .65f
+                4 -> .8f
+                5 -> 1f
+                6 -> 1.05f
+                7 -> .95f
+                8 -> .75f
+                9 -> .6f
+                else -> 1f
+            }
+        val cutoff =
+            when {
+                kind == "wind" || kind == "winter" -> baseCutoff * tilt
+                kind == "rain" -> baseCutoff * rainKnee
+                else -> baseCutoff
+            }
         // Hail and ice crackle: only the winter names that carry ice, and only at their own rate.
         val hard = kind == "winter" && variant in 3..5
         val ringChance = (18 + layer.eventRate * 150) / rate
+        // The bright band's top edge (a one-pole near 3 kHz) and the droplet tail's (-2 kHz): the bed
+        // rolls off above the band water lives in, and a drop's click becomes a tap.
+        val airCut = .34f + layer.brightness * .12f
+        val subCut = .02f
+        val dropCut = .24f + layer.brightness * .08f
+        val dropPitch = .018 + variant * .005
+        // Rain's bed is pink, not flat white: its energy falls across the whole band instead of
+        // sitting flat at the top of it. Chosen once per block, so the sample loop branches no more
+        // than it did.
+        val bedColor = if (kind == "rain") 1 else 0
         // Gentle snowfall is meant to be barely there; everything else in these families sits at one level.
         val bedAmount = if (kind == "winter") (if (variant == 1) .18f else .8f) else 1f
         val fire = FIRES[variant.coerceIn(0, FIRES.lastIndex)]
@@ -383,8 +426,8 @@ class EnvironmentSource(
         for (i in 0 until frames) {
             val t = frame.toDouble() / rate
             frame++
-            val w = n.next(0)
-            val w2 = n2.next(0)
+            val w = n.next(bedColor)
+            val w2 = n2.next(bedColor)
             low += bedCut * (w - low)
             low2 += bedCut * (w2 - low2)
             val slow = if (settings.dynamicWeather) .8f + .2f * Wave.sin(t * .008 + variant) else 1f
@@ -432,19 +475,40 @@ class EnvironmentSource(
                     r = low2 * fire.gain + crack * .6f + w2 * fire.air
                 }
                 "rain" -> {
-                    if (rng.unit() < (70 + layer.eventRate * 500) / rate)
-                        ring = .1f + rng.unit() * .24f
-                    ring *= .985f
-                    ringPhase += (.025 + variant * .008)
-                    val drop = ring * Wave.sin(ringPhase)
+                    // The bed is pink rather than flat white, so its energy falls across the band
+                    // instead of sitting at the top of it; the body filter carries a knee in the low
+                    // kilohertz, where a published rainfall spectrum peaks; the residual above that
+                    // knee is lowpassed again so the air above it rolls off rather than ending flat.
+                    if (rng.unit() < (70 + layer.eventRate * 500) / rate) {
+                        ring = .055f + rng.unit() * .15f
+                        // Every drop got the same pitch, which rang as one tone over a bed of white.
+                        // A real shower is a cloud of sizes, so each drop gets its own, over most of
+                        // an octave either side: a drizzle at a handful of drops a second would
+                        // otherwise expose one pitch through a quiet bed.
+                        dropRate = dropPitch * (.55 + rng.unit() * 1.5)
+                    }
+                    ring *= .9988f
+                    ringPhase += dropRate
+                    // A drop is an attack and a decay, not a click: the longer decay and the lowpass
+                    // on its tail keep the tap while removing the impulse that read as sizzle.
+                    dropLow += dropCut * (ring * Wave.sin(ringPhase) - dropLow)
+                    subLow += subCut * (low - subLow)
+                    subLow2 += subCut * (low2 - subLow2)
+                    airLow += airCut * ((w - low) - airLow)
+                    airLow2 += airCut * ((w2 - low2) - airLow2)
                     val weight =
                         when (variant) {
                             0 -> .3f
                             2 -> 1.05f
                             else -> .65f
                         }
-                    l = (w * .55f + low * .7f) * weight + drop * .4f
-                    r = (w2 * .55f + low2 * .7f) * weight + drop * .3f
+                    // Every shower has some hiss, so the bright band has a floor: a name with a small
+                    // `hiss` weight is soft, not a rumble with the top end missing.
+                    val air = hiss * 1.3f + .35f
+                    l = ((low - subLow) * body + airLow * air + subLow * .45f) * weight + dropLow * .17f
+                    r =
+                        ((low2 - subLow2) * body + airLow2 * air + subLow2 * .45f) * weight +
+                            dropLow * .135f
                 }
                 "wind", "winter" -> {
                     if (hard && rng.unit() < ringChance) {

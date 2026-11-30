@@ -353,8 +353,8 @@ same generated block, so a count in either is the tree's count. `tools/count_tes
 it from the tree and `tools/check_release.py` fails the push that disagrees with the code, so no
 document has to be trusted for a count. A `@Test` method is one test; **Runs by default** leaves
 out `@Ignore`d tests and the tests whose first statement skips them — `LevelCalibrationTest`'s
-generator waits for `NIGHTFALL_CALIBRATE=1` and is the only one, which is why `core` reads as 127
-declared and 126 run rather than one number that means both. `Robolectric` and `Plain JVM` are what
+generator waits for `NIGHTFALL_CALIBRATE=1` and is the only one, which is why `core` reads as 132
+declared and 131 run rather than one number that means both. `Robolectric` and `Plain JVM` are what
 the file's runner annotation says, not a guess. Everything in `app/src/test` executes twice in
 CI's `unit` job, once per channel; `app/src/testGithub` exists only in the `github` channel and
 executes once. All of it runs on a JVM with no device, no emulator and no network.
@@ -364,9 +364,9 @@ executes once. All of it runs on a JVM with no device, no emulator and no networ
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `app/src/test` | 109 | 109 | 0 | 0 | 99 | 10 | 0 |
 | `app/src/testGithub` | 93 | 93 | 0 | 0 | 24 | 69 | 0 |
-| `core/src/test` | 127 | 126 | 1 | 0 | 0 | 127 | 0 |
+| `core/src/test` | 132 | 131 | 1 | 0 | 0 | 132 | 0 |
 | `tools/tests` | 131 | 131 | 0 | 0 | 0 | 0 | 131 |
-| **Total** | 460 | 459 | 1 | 0 | 123 | 206 | 131 |
+| **Total** | 465 | 464 | 1 | 0 | 123 | 211 | 131 |
 <!-- test-counts:end -->
 
 `python3 tools/count_tests.py` prints that table, `--files` adds a row per file so a count can be
