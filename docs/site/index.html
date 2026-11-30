@@ -1,4 +1,10 @@
 <!DOCTYPE html>
+<!--
+  This file is a template. tools/assemble_site.py renders it for one published release: the
+  version, the APK count, every download size and the size range are tokens filled from that
+  release, and the catalogue, preset and test counts come from this tree. Do not type a release
+  number here; it will be refused by tools/check_release.py.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -16,7 +22,8 @@
       <h1>Nightfall</h1>
       <p class="tagline">A sleep sound mixer for Android that works with no network. Independent
       layers, original ambient music, no account, and no log of how you use it unless you switch
-      the opt-in diagnostics on yourself — and an F-Droid build with no network permission at all.</p>
+      the opt-in diagnostics on yourself — an interface in English or Spanish, and an F-Droid build
+      with no network permission at all.</p>
     </div>
   </div>
 </header>
@@ -34,24 +41,74 @@
     <p>It is a native app — Kotlin and Jetpack Compose, Android 8.0 and later — and it ships in
     two builds that differ in exactly one respect. Playback, generation, presets and timers need
     no network in either of them, and neither build has an analytics SDK, advertising, an
-    account or a purchase. The current release is <strong>2.0</strong>, and it is the release
-    where the app got small and picked up a few things it did not have before; each one is
-    listed below next to what it has not been shown to do.</p>
+    account or a purchase. The current release is <strong>{{version}}</strong>. Each thing it can
+    do is listed below next to what it has not been shown to do.</p>
 
     <ul class="facts">
+      <li><strong>{{catalog_sounds}} sounds, {{presets_plain}} built-in mixes plus
+      {{presets_themed}} themed nights.</strong>
+      Eleven noise colours, rain, storms, winter, wind, water, fire, indoor hum, travel, seven
+      bundled field recordings and eighteen generated music profiles. One row — <em>Distant
+      household ambience</em> — is declared and disabled rather than filled with substitute audio,
+      because no recording we may redistribute exists for it. Each plain mix is an ordinary mix you
+      can edit, rename or duplicate. The themed nights are a plan over the evening: <em>Storm That
+      Passes</em> opens on heavy rain, thunder and howling wind for its first two hours, moves to
+      rain on a metal roof with rolling thunder, then drizzle, then a distant ocean bed by the
+      seventh hour, with each phase taking over across three minutes. Nobody has listened to one
+      yet, so the measurement behind it — the whole night within 0.01&nbsp;dB of the same mix with
+      its plan switched off — is a measurement and not a verdict.</li>
+
+      <li><strong>Type a sentence instead of building a mix.</strong> The phrase box turns "heavy
+      rain on a metal roof with a fire" into the layers it names, resolved on the device with no
+      network and no model download. A word it cannot place is listed as not in the catalogue, and a
+      concept with no entry of its own is offered a real substitute, named as a substitution, rather
+      than guessed at.</li>
+
       <li><strong>Any number of layers.</strong> There is no fixed cap. The app measures its own
       render load and warns when the device is struggling, instead of refusing a tenth layer.</li>
+
       <li><strong>A night that keeps moving.</strong> A switch on Home lets a mix evolve instead of
       settling into one bed: companion layers drawn from the same families as the ones you chose
       arrive and leave, and every layer's tone drifts around its setting. On eight-hour renders of
       one preset, the largest level difference between the night on and the night off, at the
       same sampled hour, was 0.22&nbsp;LU. That is a measurement of level, not of whether the drift
       sounds good to you, and nobody has listened to a night of it on a phone.</li>
-      <li><strong>A home-screen widget.</strong> Play and pause from the launcher. It drives the
-      app's own media session, so its state follows what is actually playing rather than the last
-      tap. Twenty Robolectric scenarios drive its buttons, state and layout on a JVM and two more
-      draw it in both themes — but no launcher has hosted it, so placing it, resizing it and how a
-      themed launcher draws its label are untested.</li>
+
+      <li><strong>Play and pause without opening the app.</strong> A home-screen widget and a Quick
+      Settings tile both drive the app's own media session, so their state follows what is actually
+      playing rather than the last tap. Twenty Robolectric scenarios drive the widget's buttons,
+      state and layout on a JVM and two more draw it in both themes; six drive the tile. No launcher
+      has hosted the widget and no shade has hosted the tile, so placing, resizing and how a themed
+      launcher draws the label are untested.</li>
+
+      <li><strong>A timer that ends the night, not the track.</strong> Any duration from one minute
+      to 1440, <em>All night</em>, or a time of day: "ends at 6:30", with 6:30, 7:00 and 8:00 one tap
+      away at any hour and a picker for anything else. The fade is the same path every duration
+      uses, and each layer can hold its own stop schedule. A clock-time timer is still a countdown —
+      it runs the minutes between now and the time you chose — so changing the phone's clock
+      mid-night ends the night the same number of minutes after it started, which may not be the
+      wall time on the label. That is what a countdown can honestly promise; a timer that re-reads
+      the clock is an alarm, and this app has none.</li>
+
+      <li><strong>Names and states a screen reader can use.</strong> Every control on Home, the
+      library, the presets and Settings has a spoken name, its current state and a 48&nbsp;dp touch
+      target, measured on the semantics tree Compose builds rather than on how the control looks.
+      Body text clears 4.5:1 contrast and control boundaries 3:1 in both themes, and Home, Settings
+      and the first-run card are laid out at 200% text and checked for a control that crosses the window edge. What that does
+      not show: no TalkBack session has ever been run on a phone, so whether a sentence is
+      comprehensible in a dark room is unverified.</li>
+
+      <li><strong>English and Spanish.</strong> Every string has a Spanish counterpart, kept complete
+      by a parity check in CI. The translation is machine-drafted: a native speaker has not reviewed
+      it, and corrections through a pull request are welcome. The interface follows the phone's
+      language by default; on Android 13 and later the Language row in Settings gives the app a
+      language of its own, stored by Android so it survives a restart and an update. Below Android 13
+      there is no per-app language, so the row is not shown rather than shown and inert. Sound names
+      and preset titles stay in English in both locales, because they are catalogue data stored in
+      saved mixes. Whether Spanish is comfortably readable in a dark room, and whether its longer
+      strings clip at a doubled font scale, are unverified: nobody has read a screen of it on a
+      device.</li>
+
       <li><strong>Diagnostics you have to ask for.</strong> Five taps on the version row in
       Settings, and off until then. What is behind it is a bounded local journal — 200 entries,
       64&nbsp;KB or 30 days, whichever comes first — written in fixed tokens with no free text,
@@ -59,28 +116,51 @@
       and nothing reaches anyone unless you send it. The F-Droid build has none of this — no
       journal, no switch, no gesture — and the release script proves that from the built APK's dex
       rather than from a comment.</li>
+
       <li><strong>Android 16.</strong> It targets API 36 and still installs on Android 8.0. A CI
       job runs the app's own suite on an API 36 runtime, so the behaviour a 36 target switches on
       is executed rather than read to be true.</li>
-      <li><strong>Ready to translate.</strong> Every string the app draws now comes from a
-      resource file, and a build task fails on the next literal typed into a Compose call. No
-      translation exists yet: English is the only locale, and the catalogue's 98 sound names and
-      its preset names still live in Kotlin, outside the resource files.</li>
+
       <li><strong>Loops that do not betray themselves.</strong> Every bundled recording runs at
-      least 180&nbsp;seconds before it repeats, with overlap; most are around four minutes.</li>
+      least 180&nbsp;seconds before it repeats, with overlap; the cycles run from 180.5 to 240
+      seconds.</li>
+
       <li><strong>Honest labeling.</strong> Synthesized environments say they are synthesized.
-      One ambience could not be licensed, so the library marks it unavailable rather than
-      substituting noise.</li>
-      <li><strong>Timers that fade.</strong> Sleep timers fade out rather than cut, and single
-      layers can stop on their own schedules.</li>
+      Recordings say they are bundled recordings, with their credits in Settings. Binaural tones
+      state the frequency difference and that sleep-stage or healing benefits are not established,
+      and A4=432&nbsp;Hz is labelled as a musical tuning rather than therapy.</li>
+
       <li><strong>A testable engine.</strong> The mixer is a Kotlin module with no Android
-      dependency and 119 JVM tests (118 run by default), including zero per-block allocation inside
-      the render path and three that render whole eight-hour nights through the real path.</li>
+      dependency and {{core_tests}} JVM tests ({{core_tests_default}} run by default), including
+      zero per-block allocation inside the render path and three that render whole eight-hour
+      nights through the real path.</li>
+
       <li><strong>Two builds.</strong> The F-Droid build has no updater, no network code and no
       network permission — it cannot open a socket. The GitHub build adds an updater that reads
       this repository's release manifest and, by default, installs a newer APK on its own when
       nothing is playing; that is its only network use, and it never uploads anything.</li>
     </ul>
+  </section>
+
+  <section id="hear">
+    <h2>Hear it</h2>
+    <p>Sound is the whole product, and installing an APK to find out what it sounds like is a lot to
+    ask. The {{sample_count}} short clips below are 20 to 30 seconds each, one per sound or mix.</p>
+
+    <ul class="samples">
+{{sample_items}}
+    </ul>
+
+    <p class="note"><strong>What these are.</strong> They were rendered offline by the same synthesis
+    code the app runs, at its own 48&nbsp;kHz stereo rate and block size, with the bundled recordings
+    it ships, and then encoded to Opus. They are not recordings of a phone: no device went near them,
+    Android's own audio path and decoder are not in the chain, and no speaker or headphone was
+    involved. So they prove what the engine computes and say nothing about how it will sound on your
+    pillow speaker or through your particular earbuds — <strong>nobody here has listened to them with
+    an ear</strong>, and there has been no listening test of any kind. Levels are as the app ships
+    them, so a preset sums several layers and is about six decibels louder than a clip that asked for
+    one sound. Everything about the set — the exact settings, the measurements, the one command that
+    regenerates it — is in <a href="https://github.com/CamjamPNG/Nightfall/blob/main/docs/samples/README.md">docs/samples</a>.</p>
   </section>
 
   <section id="screenshot">
@@ -125,18 +205,25 @@
         <figure>
           <img src="shots/06-settings.png" width="540" height="1201" loading="lazy"
                decoding="async" alt="The top of the Settings tab: appearance and sound-behaviour controls.">
-          <figcaption>The top of Settings; version, updates and audio credits are further down.</figcaption>
+          <figcaption>The top of Settings; language, version, updates and audio credits are further down.</figcaption>
+        </figure>
+      </li>
+      <li>
+        <figure>
+          <img src="shots/07-first-run-card.png" width="540" height="1201" loading="lazy"
+               decoding="async" alt="The first-run card on Home, offering three ways into a mix.">
+          <figcaption>First run: three ways into a mix, once.</figcaption>
         </figure>
       </li>
     </ul>
-    <p>The six frames above are the shipped Compose interface, rendered on a JVM by the build's own
-    renderer at 1078×2399 — the same six files the store listing uses, re-rendered for 2.0 so the
-    Home frames show the endless-night switch. Each was reached through the app's own controls, and
-    each caption names what is actually in the frame, not everything the screen holds. They are not
+    <p>These frames are the shipped Compose interface, rendered on a JVM by the build's own
+    renderer at 1078×2399 — the same files the store listing uses, re-rendered at 2.6.1, with the
+    first-run card kept at display size. Each was reached through the app's own controls, and each
+    caption names what is actually in the frame, not everything the screen holds. They are not
     mockups and nothing was composited by hand, but they are also not device captures: no status
     bar, no gesture bar, no animation, and the render-load and underrun figures lower down in
-    Settings are the test harness's rather than a phone's. The widget is not shown here — it is drawn
-    by the same harness at 1×1 and 2×1 in both themes, and no launcher has hosted it.
+    Settings are the test harness's rather than a phone's. The widget and the tile are not shown
+    here — both are drawn by the same harness and no launcher or shade has hosted one.
     <code>docs/TESTING.md</code> records how the frames are produced and what a still render cannot
     show.</p>
   </section>
@@ -144,70 +231,46 @@
   <section id="install">
     <h2>Install</h2>
     <p>Signed APKs are attached to <a href="https://github.com/CamjamPNG/Nightfall/releases">GitHub
-    Releases</a>. Six APKs are attached to the current release, 2.0. Five are the
-    <strong>GitHub build</strong>: it can update itself, and that is why it asks for
-    <code>INTERNET</code>. The sixth, <code>fdroid-universal</code>, is the <strong>F-Droid
-    build</strong> — no updater, no network code, no network permission, and updates arrive by
-    installing a new APK yourself. Both are built from the same source and signed with the same
-    release certificate, so one installs over the other without uninstalling.</p>
+    Releases</a>. {{apk_count}} APKs are attached to the current release, {{version}}. The
+    {{github_count}} <code>github</code> files are the <strong>GitHub build</strong>: it can update
+    itself, and that is why it asks for <code>INTERNET</code>. The <code>fdroid-universal</code>
+    file is the <strong>F-Droid build</strong> — no updater, no network code, no network
+    permission, and updates arrive by installing a new APK yourself. Both are built from the same
+    source and signed with the same release certificate, so one installs over the other without
+    uninstalling.</p>
 
     <p>Nightfall is not on Google Play. It is not in F-Droid or IzzyOnDroid either: nothing has
-    been submitted to either, so treat any listing you find elsewhere with suspicion.</p>
+    been submitted to either, so treat any listing you find elsewhere with suspicion. The intended
+    self-hosted repository — <code>https://camjampng.github.io/Nightfall/fdroid/repo</code> — carries
+    the offline build alone.</p>
+
+    {{repo_note}}
 
     <table>
-      <caption>Options in the current release (2.0), with what each one costs you.</caption>
+      <caption>The APKs on release {{version}}, with what each one costs you.</caption>
       <thead>
         <tr><th scope="col">Option</th><th scope="col">Download</th><th scope="col">Choose it when</th></tr>
       </thead>
       <tbody>
-        <tr>
-          <th scope="row"><code>arm64-v8a</code></th>
-          <td>11.7&nbsp;MB</td>
-          <td>You have a 64-bit phone — the last several years of devices, Pixel&nbsp;7 included.</td>
-        </tr>
-        <tr>
-          <th scope="row"><code>armeabi-v7a</code></th>
-          <td>11.7&nbsp;MB</td>
-          <td>You have an older or 32-bit-only device.</td>
-        </tr>
-        <tr>
-          <th scope="row"><code>x86</code>, <code>x86_64</code></th>
-          <td>11.7&nbsp;MB</td>
-          <td>You are installing into an emulator or an Intel-based device.</td>
-        </tr>
-        <tr>
-          <th scope="row"><code>universal</code></th>
-          <td>11.8&nbsp;MB</td>
-          <td>You do not know which one you need. It contains every architecture.</td>
-        </tr>
-        <tr>
-          <th scope="row"><code>fdroid-universal</code></th>
-          <td>11.8&nbsp;MB</td>
-          <td>The same app with no network permission at all, and no updater — you update it by
-          installing the next APK yourself. It installs over the GitHub build without
-          uninstalling, because both are signed with the same key.</td>
-        </tr>
+{{apk_rows}}
         <tr>
           <th scope="row">F-Droid / IzzyOnDroid store</th>
           <td>—</td>
-          <td>Not available. Not submitted. Size is no longer the objection — 11.7&nbsp;MB is well
-          inside the 30&nbsp;MB rule of thumb that stopped 1.8 at the door — but each store's
-          stated position on AI-generated code is a decision for the maintainer, not something
-          copy can settle.</td>
+          <td>Not available. Not submitted. Size is no longer the objection — the largest APK on
+          this release is {{apk_size_max}}&nbsp;MB, well inside the 30&nbsp;MB rule of thumb — but
+          each store's stated position on AI-generated code is a decision for the maintainer, not
+          something copy can settle.</td>
         </tr>
       </tbody>
     </table>
 
-    <p class="note"><strong>The size.</strong> Every APK is between 11.7 and 11.8&nbsp;MB, and most
-    of that is still the sound library: 10,089,142 bytes of Opus in seven containers, against the
-    77,449,472 bytes of 16-bit mono PCM the same seven recordings used to be. That swap is the
-    whole distance from 1.11 to 2.0 — <code>arm64-v8a</code> went from 79,465,722 bytes to
-    11,737,776, so the download is 14.7% of what it was. The per-architecture split still saves
-    about 100&nbsp;KB and is not what makes the download small. Code is 3,041,456 bytes of
-    <code>classes.dex</code>, minified by R8, down from 47,367,428 before minification landed in
-    1.5.2. What the smaller number costs in certainty: the mixer now parses those containers and
-    hands packets to the platform's Opus decoder instead of memory-mapping raw PCM, and that
-    decode path has not been run on a phone. It is in the table below, not buried here.</p>
+    <p class="note"><strong>The size.</strong> Every APK on this release is between
+    {{apk_size_min}} and {{apk_size_max}}&nbsp;MB, and most of that is the sound library: 10,089,142
+    bytes of Opus in seven containers, against the 77,449,472 bytes of 16-bit mono PCM the same
+    seven recordings used to be. {{arm64_note}} What the smaller number costs in certainty: the
+    mixer now parses those containers and hands packets to the platform's Opus decoder instead of
+    memory-mapping raw PCM, and that decode path has not been run on a phone. It is in the table
+    below, not buried here.</p>
 
     <p class="note"><strong>Signatures.</strong> The APKs are signed with one release certificate,
     published with each release as <code>nightfall-release-certificate.pem</code>. A store that
@@ -240,9 +303,9 @@
       </thead>
       <tbody>
         <tr>
-          <td>119 deterministic JVM tests on the audio engine</td>
-          <td><code>core/src/test</code>, with <code>./gradlew :core:test</code>; 118 run every
-          time and the opt-in level-calibration generator is skipped unless
+          <td>{{core_tests}} deterministic JVM tests on the audio engine</td>
+          <td><code>core/src/test</code>, with <code>./gradlew :core:test</code>; {{core_tests_default}}
+          run every time and the opt-in level-calibration generator is skipped unless
           <code>NIGHTFALL_CALIBRATE=1</code></td>
         </tr>
         <tr>
@@ -252,10 +315,34 @@
           meant, and that an endless render allocates nothing per block</td>
         </tr>
         <tr>
-          <td>The widget drives the real media session, not a copy of its state</td>
+          <td>The widget and the tile drive the real media session, not a copy of its state</td>
           <td>Twenty Robolectric scenarios bind a <code>MediaController</code> to the app's own
-          <code>MediaSessionService</code> and drive play and pause through it; two render tests
-          draw the widget at one cell and two, in both themes</td>
+          <code>MediaSessionService</code> and drive play and pause through the widget, six do the
+          same through the tile, and the tile is asserted to read stopped until something has
+          played; two render tests draw the widget at one cell and two, in both themes</td>
+        </tr>
+        <tr>
+          <td>Every control has a name, a state and a hit area a screen reader can use</td>
+          <td><code>AccessibilitySemanticsTest</code> walks the semantics tree Compose builds: the
+          transport's state, a layer's muted and soloed state, a slider's value and its
+          set-without-dragging action, a reorder's custom actions, the phrase box's chip that
+          removes itself, and the touch bounds of every control on four surfaces</td>
+        </tr>
+        <tr>
+          <td>Body text and control boundaries clear 4.5:1 and 3:1 in both themes</td>
+          <td><code>ContrastTest</code> computes each ratio from the palette the theme is built
+          from and fails a pair that clears its threshold by less than 0.4; the worst body pair is
+          5.34:1 and the night slider groove is 3.60:1</td>
+        </tr>
+        <tr>
+          <td>Text at 200% stays inside the window on Home, Settings and the first-run card</td>
+          <td><code>FontScaleTest</code> hosts the real screens at a doubled font scale and asserts
+          no control crosses the window edge</td>
+        </tr>
+        <tr>
+          <td>Every string has a Spanish counterpart</td>
+          <td>a parity check in CI, run by <code>tools/check_release.py</code>, fails a string added
+          to the default resources without one</td>
         </tr>
         <tr>
           <td>The app's own suite runs on an API 36 runtime</td>
@@ -318,15 +405,28 @@
         </tr>
         <tr>
           <td>Nobody has heard the catalogue on a phone</td>
-          <td>No listening test and no acoustic measurement exists. Loudness here is digital gain
-          and signal behaviour, not a sound-pressure claim, and the Opus versions of the seven
-          recordings are younger than that gap, not exempt from it.</td>
+          <td>No listening test and no acoustic measurement exists, and nobody has listened to the
+          clips above with an ear either. Loudness here is digital gain and signal behaviour, not a
+          sound-pressure claim.</td>
         </tr>
         <tr>
-          <td>The widget has never met a launcher</td>
-          <td>Its tests drive the app's media session and draw its own views on a JVM. What it
-          looks like placed on a home screen, resized, at another density, or drawn by a themed or
-          third-party launcher is unverified.</td>
+          <td>The widget has never met a launcher, and the tile has never met a shade</td>
+          <td>Their tests drive the app's media session and draw their own views and state on a JVM.
+          What they look like placed on a home screen or in the shade, resized, at another density,
+          or drawn by a themed or third-party launcher is unverified.</td>
+        </tr>
+        <tr>
+          <td>No screen reader has run on a phone</td>
+          <td>The accessibility tests read the semantics tree Compose builds, which is a contract
+          about what is offered, not a measurement of whether it is understandable. TalkBack has not
+          been run, no gesture has been made by a finger, and no doubled font scale has been checked
+          for a clipped glyph rather than a box.</td>
+        </tr>
+        <tr>
+          <td>The Spanish translation has not been read by a native speaker</td>
+          <td>It is machine-drafted and complete. Corrections are welcome through a pull request.
+          Nobody has read a whole screen of it, and its longer strings at a doubled font scale have
+          not been seen on a device.</td>
         </tr>
         <tr>
           <td>Diagnostics has never recorded a real crash</td>
@@ -368,13 +468,13 @@
     removed when you uninstall. Export to JSON uses Android's file picker and writes wherever you
     point it. The app reads the selected audio route so it can name your output.</p>
 
-    <p>2.0 added a diagnostics journal, and it is worth being exact about what it is. It is off
-    until you tap the version row five times. When it is on, it writes a bounded local file — 200
-    entries, 64&nbsp;KB or 30 days, whichever comes first — in fixed tokens with no free text, so
-    it records which of the app's own entry kinds happened and nothing you typed, named or
-    listened to. Nothing is transmitted: the only way it leaves the phone is the Share action you
-    press, and you choose where it goes. The F-Droid build contains no journal at all, and the
-    release script checks that from its dex tables.</p>
+    <p>The diagnostics journal is worth being exact about. It is off until you tap the version row
+    five times. When it is on, it writes a bounded local file — 200 entries, 64&nbsp;KB or 30 days,
+    whichever comes first — in fixed tokens with no free text, so it records which of the app's own
+    entry kinds happened and nothing you typed, named or listened to. Nothing is transmitted: the
+    only way it leaves the phone is the Share action you press, and you choose where it goes. The
+    F-Droid build contains no journal at all, and the release script checks that from its dex
+    tables.</p>
 
     <p>The GitHub build's updater is the only network code in the product, and it is a download,
     never an upload. It reads one public file, <code>release-manifest.json</code>, from this

@@ -288,6 +288,11 @@ class FdroidAssetTest(unittest.TestCase):
 class SiteArtifactTest(unittest.TestCase):
     """GitHub Pages serves one artifact, so the landing page and the repository ship together."""
 
+    def page(self):
+        return {"tagName": "v1.0", "assets": [
+            {"name": "Nightfall-1.0-arm64-v8a.apk", "size": 1_000_000},
+            {"name": "Nightfall-1.0-fdroid-universal.apk", "size": 1_000_000}]}
+
     def repository(self, root):
         repo = root / "generated/repo"
         (repo / "icons").mkdir(parents=True)
@@ -302,7 +307,7 @@ class SiteArtifactTest(unittest.TestCase):
             root = pathlib.Path(tmp)
             summary = root / "summary.json"
             summary.write_text("{}")
-            out = site.assemble(self.repository(root), summary, root / "site")
+            out = site.assemble(root / "site", self.page(), self.repository(root), summary)
             self.assertTrue((out / "index.html").is_file())
             self.assertTrue((out / "style.css").is_file())
             self.assertTrue((out / ".nojekyll").is_file())
@@ -314,7 +319,7 @@ class SiteArtifactTest(unittest.TestCase):
 
     def test_the_landing_page_deploys_alone_when_no_index_exists(self):
         with tempfile.TemporaryDirectory() as tmp:
-            out = site.assemble(None, None, pathlib.Path(tmp) / "site")
+            out = site.assemble(pathlib.Path(tmp) / "site", self.page())
             self.assertTrue((out / "index.html").is_file())
             self.assertTrue((out / "style.css").is_file())
             self.assertTrue((out / ".nojekyll").is_file())
@@ -325,10 +330,10 @@ class SiteArtifactTest(unittest.TestCase):
             root = pathlib.Path(tmp)
             repo = self.repository(root)
             (repo / "index.xml").unlink()
-            with self.assertRaises(ValueError): site.assemble(repo, None, root / "site")
+            with self.assertRaises(ValueError): site.assemble(root / "site", self.page(), repo)
             repo = self.repository(root / "second")
             for apk in repo.glob("*.apk"): apk.unlink()
-            with self.assertRaises(ValueError): site.assemble(repo, None, root / "other")
+            with self.assertRaises(ValueError): site.assemble(root / "other", self.page(), repo)
 
 
 if __name__ == "__main__": unittest.main()
