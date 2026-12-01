@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.13 — 2026-12-01
+
+- sounds: give Piano Rain its piano back after three bed rebuilds (#71)
+
 ## 2.12 — 2026-12-01
 
 - sounds: thirteen hums become thirteen machines, and each shaping preset says what it is (#70)

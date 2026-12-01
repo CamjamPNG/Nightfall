@@ -1,0 +1,1 @@
+- sounds: give Piano Rain its piano back after three bed rebuilds (#71)
