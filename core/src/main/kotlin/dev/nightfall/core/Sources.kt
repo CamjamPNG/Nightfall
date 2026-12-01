@@ -161,6 +161,36 @@ private val FIRES =
         Firebed(.102f, .62f, 2.2f, .982f, .11, .09f, 1.3f),
     )
 
+/**
+ * One hum name's character, indexed by [Sound.variant].
+ *
+ * Measured before this table: every hum was the same 460 Hz one-pole bed under a sine of a different
+ * pitch, so the closest pair of the thirteen — box fan and space-themed — differed by 9 % of their
+ * RMS, i.e. thirteen pitches of one room rather than thirteen machines. [h2] and [h3] are the motor's
+ * second and third partials against the fundamental, [bedCut] is the room's own corner (a purifier
+ * moves more air than a quiet room, a train interior is all rumble), and [wobble] is how much the bed
+ * breathes at [wobbleRate] Hz.
+ */
+private class Humbed(val h2: Float, val h3: Float, val bedCut: Float, val wobble: Float, val wobbleRate: Float)
+
+/** Indexed by [Sound.variant] for the `hum` kind; each index is one name's machine. */
+private val HUM =
+    arrayOf(
+        Humbed(.38f, .10f, .055f, .07f, .9f),
+        Humbed(.30f, .22f, .030f, .10f, 1.6f),
+        Humbed(.48f, .08f, .060f, .09f, 1.2f),
+        Humbed(.28f, .18f, .078f, .05f, .6f),
+        Humbed(.20f, .06f, .095f, .04f, .45f),
+        Humbed(.52f, .26f, .032f, .08f, .35f),
+        Humbed(.10f, .04f, .018f, .03f, .25f),
+        Humbed(.42f, .34f, .050f, .08f, .7f),
+        Humbed(.26f, .14f, .036f, .09f, .5f),
+        Humbed(.32f, .16f, .022f, .12f, 1.1f),
+        Humbed(.22f, .12f, .042f, .07f, .8f),
+        Humbed(.12f, .05f, .028f, .05f, .3f),
+        Humbed(.30f, .18f, .062f, .06f, 1.4f),
+    )
+
 /** Stochastic physical-model textures. These are labeled synthesis, never field recordings. */
 class EnvironmentSource(
     private val rate: Int,
@@ -426,7 +456,10 @@ class EnvironmentSource(
         // Gentle snowfall is meant to be barely there; everything else in these families sits at one level.
         val bedAmount = if (kind == "winter") (if (variant == 1) .18f else .8f) else 1f
         val fire = FIRES[variant.coerceIn(0, FIRES.lastIndex)]
-        val bedCut = if (kind == "fire") fire.bedCut else cutoff
+        // A hum's room is its own: a purifier moves more air over its motor than a train interior
+        // does, so the bed's corner is per name rather than one 460 Hz pole shared by all thirteen.
+        val hum = HUM[variant.coerceIn(0, HUM.lastIndex)]
+        val bedCut = if (kind == "fire") fire.bedCut else if (kind == "hum") hum.bedCut else cutoff
         val storm = kind == "thunder"
         // A storm's rain bed: the dark body the rumble shares plus the air band above it. It was
         // `w * .17f` against `low * .65f`, i.e. raw white noise, which is the defect the rain
@@ -578,11 +611,18 @@ class EnvironmentSource(
                     r = l * .8f
                 }
                 else -> {
+                    // A motor is a fundamental with a couple of partials over a bed of moving air,
+                    // not a sine over a shared room: the partials' weights and the bed's corner come
+                    // from the name's own row, so two hums are two machines by measurement.
                     phase += (48.0 + variant * 5.0) / rate
-                    val rumble = Wave.sin(phase) * .065f + Wave.sin(phase * 2.005) * .02f
+                    val rumble =
+                        Wave.sin(phase) * .06f +
+                            Wave.sin(phase * 2.005) * hum.h2 * .06f +
+                            Wave.sin(phase * 3.01) * hum.h3 * .06f
+                    val wobble = 1f + hum.wobble * Wave.sin(t * hum.wobbleRate)
                     val travel = if (variant == 1) .7f + .3f * Wave.sin(t * 1.4) else 1f
-                    l = low * 1.6f * travel + rumble
-                    r = low2 * 1.6f * travel + rumble
+                    l = low * 1.6f * travel * wobble + rumble
+                    r = low2 * 1.6f * travel * wobble + rumble
                 }
             }
             val modulation =

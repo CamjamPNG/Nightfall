@@ -349,6 +349,17 @@ object CatalogueMetrics {
         return if (n < 2 || abs(denom) < 1e-9) 0.0 else (n * sxy - sx * sy) / denom
     }
 
+    /**
+     * [slopeDbPerOctave] converted to a rate per octave of energy per *hertz* rather than per
+     * one-third-octave band. A third-octave band is 26 % wider than the one below it, so its total
+     * energy is wider by a factor 2^(1/3) whatever the signal is: white noise, flat per hertz, rises
+     * 3.01 dB/octave as bands. Subtracting that puts a measured colour on the footing its name is
+     * stated in — pink at -3 dB/octave, brown at -6 — so a deviation is the signal's, not the
+     * instrument's.
+     */
+    fun densitySlopeDbPerOctave(signal: M.Signal, low: Double = 500.0, high: Double = 16000.0): Double =
+        slopeDbPerOctave(signal, low, high) - 3.0103
+
     fun bandDistance(a: DoubleArray, b: DoubleArray): Double {
         var sum = 0.0
         for (i in a.indices) sum += abs(a[i] - b[i])
@@ -447,6 +458,70 @@ object CatalogueMetrics {
             lag++
         }
         return bestLag to best
+    }
+
+    /**
+     * Narrow peaks that stand clear of their own neighbourhood, as (Hz, dB over the local mean),
+     * loudest first. A stochastic bed has none; a tone, a ringing comb or a partial a naive
+     * oscillator folded back below Nyquist has one, and that is the tell this is here to find.
+     */
+    fun spectralPeaks(
+        signal: M.Signal,
+        aboveHz: Double = 1000.0,
+        minProminenceDb: Double = 6.0,
+        limit: Int = 8,
+    ): List<Pair<Double, Double>> {
+        val power = power(signal)
+        val binHz = M.RATE.toDouble() / FFT
+        val half = 40
+        val found = ArrayList<Triple<Double, Double, Int>>()
+        for (k in power.indices) {
+            val f = k * binHz
+            if (f < aboveHz || power[k] <= 0.0) continue
+            var isMax = true
+            for (j in max(1, k - 3)..min(power.size - 1, k + 3)) if (power[j] > power[k]) { isMax = false; break }
+            if (!isMax) continue
+            var sum = 0.0
+            var count = 0
+            for (j in max(0, k - half)..min(power.size - 1, k + half)) {
+                if (abs(j - k) <= 3) continue
+                sum += power[j]
+                count++
+            }
+            if (count == 0) continue
+            val prominence = 10 * log10(power[k] / (sum / count))
+            if (prominence >= minProminenceDb) found += Triple(f, prominence, k)
+        }
+        return found.sortedByDescending { it.second }.take(limit).map { it.first to it.second }
+    }
+
+    /**
+     * The same peaks as (Hz, dB over the local mean, dB under the spectrum's loudest bin). The third
+     * number is what decides whether a spike is audible or numerical noise: a shaft of energy in a
+     * quiet bed is a real partial only if it is a meaningful level below the peak of the same render.
+     */
+    fun spectralPeakLevels(
+        signal: M.Signal,
+        aboveHz: Double = 1000.0,
+        minProminenceDb: Double = 6.0,
+        limit: Int = 8,
+    ): List<Triple<Double, Double, Double>> {
+        val peaks = spectralPeaks(signal, aboveHz, minProminenceDb, limit)
+        val power = power(signal)
+        val loudest = power.max()
+        return peaks.map { (hz, prominence) ->
+            val k = (hz * FFT / M.RATE).roundToInt().coerceIn(0, power.size - 1)
+            Triple(hz, prominence, 10 * log10(power[k] / loudest))
+        }
+    }
+
+    /** [bandProfile] read at arbitrary one-third-octave centres, dB relative to the loudest band. */
+    fun profileAt(signal: M.Signal, centres: DoubleArray): DoubleArray {
+        val profile = bandProfile(signal)
+        return DoubleArray(centres.size) { c ->
+            val nearest = thirdOctave.indices.minBy { abs(thirdOctave[it] - centres[c]) }
+            profile[nearest]
+        }
     }
 
     fun fmt(x: Double, digits: Int = 1) = String.format("%.${digits}f", x)

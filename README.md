@@ -335,6 +335,7 @@ what no one has ever confirmed. All three columns are kept honest in
 | The render path allocates nothing after warm-up | `RenderPathTest.renderAllocatesNothingAfterWarmup` |
 | Adding or removing a layer is no louder a step than the material itself, and does not disturb another layer's phase or random stream | `RenderPathTest.addingAndRemovingALayerIsAsSmoothAsTheMaterial`, `MixerTest.dynamicAdditionRemovalPreservesOtherSourcePhase`, `…duplicateNoiseLayersHaveIndependentRandomStreams` |
 | Noise colours have their stated spectral slope, output has no DC offset, and music voices are in tune to the cent | `RenderPathTest.noiseColoursHaveTheirStatedSpectralSlope`, `…outputHasNoDcOffset`, `…musicVoicesAreInTuneToTheCent` |
+| The eleven noise colours hold the slope their name states (white flat, pink −3 dB/octave, brown −6, blue +3, violet +6), the thirteen hums are thirteen rooms rather than one room at thirteen pitches, and the eighteen music profiles show no aliasing, no flat top end and no hard-edged crest | `SynthAuditTest` |
 | No synthesized bed is flat to Nyquist: rain peaks in the low kilohertz as a published rainfall spectrum does, and wind, winter, thunder, fire and water each carry their energy in the band their physical source does | `RainSpectrumTest`, `FamilySpectrumTest` |
 | No bundled recording loops before three minutes, and every one loops without a seam | `AudioAcceptanceTest.noBundledRecordingLoopsBeforeThreeMinutes`, `RenderPathTest.everyFieldRecordingLoopsWithoutASeam` |
 | Every playable catalogue row renders finite, nonzero output | `AudioAcceptanceTest.entireAvailableCatalogHasRealAudibleOutput` |
@@ -354,8 +355,8 @@ same generated block, so a count in either is the tree's count. `tools/count_tes
 it from the tree and `tools/check_release.py` fails the push that disagrees with the code, so no
 document has to be trusted for a count. A `@Test` method is one test; **Runs by default** leaves
 out `@Ignore`d tests and the tests whose first statement skips them — `LevelCalibrationTest`'s
-generator waits for `NIGHTFALL_CALIBRATE=1` and is the only one, which is why `core` reads as 140
-declared and 139 run rather than one number that means both. `Robolectric` and `Plain JVM` are what
+generator waits for `NIGHTFALL_CALIBRATE=1` and is the only one, which is why `core` reads as 149
+declared and 148 run rather than one number that means both. `Robolectric` and `Plain JVM` are what
 the file's runner annotation says, not a guess. Everything in `app/src/test` executes twice in
 CI's `unit` job, once per channel; `app/src/testGithub` exists only in the `github` channel and
 executes once. All of it runs on a JVM with no device, no emulator and no network.
@@ -365,9 +366,9 @@ executes once. All of it runs on a JVM with no device, no emulator and no networ
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `app/src/test` | 109 | 109 | 0 | 0 | 99 | 10 | 0 |
 | `app/src/testGithub` | 93 | 93 | 0 | 0 | 24 | 69 | 0 |
-| `core/src/test` | 140 | 139 | 1 | 0 | 0 | 140 | 0 |
+| `core/src/test` | 149 | 148 | 1 | 0 | 0 | 149 | 0 |
 | `tools/tests` | 159 | 159 | 0 | 0 | 0 | 0 | 159 |
-| **Total** | 501 | 500 | 1 | 0 | 123 | 219 | 159 |
+| **Total** | 510 | 509 | 1 | 0 | 123 | 228 | 159 |
 <!-- test-counts:end -->
 
 `python3 tools/count_tests.py` prints that table, `--files` adds a row per file so a count can be

@@ -94,8 +94,14 @@ object Library {
                                 3 -> "1/f² spectrum. Red noise is another name for brown noise"
                                 5 -> "Differentiated white noise. Purple noise is the same spectrum"
                                 6 -> "Differentiated white noise. Purple and violet name one spectrum"
-                                in 7..10 ->
-                                    "Creative configurable spectral preset; not a standardized noise color"
+                                7 ->
+                                    "Shaping preset, not a standard colour: a low rumble with a thin veil of white over it"
+                                8 ->
+                                    "Shaping preset, not a standard colour: a band around 1 kHz, thin at both ends"
+                                9 ->
+                                    "Shaping preset, not a standard colour: sub-bass rumble only, almost nothing above 30 Hz"
+                                10 ->
+                                    "Shaping preset, not a standard colour: white-noise spectrum built from sparse clicks"
                                 else -> synthesis
                             },
                     )

@@ -107,7 +107,7 @@
   rejection of duplicate versions and preservation of code/audio in ABI options.
   Signed APK variants are additionally checked with Android's apksigner, aapt,
   zipalign and source-tag audio hashes before publication.
-- 140 deterministic JVM/core tests pass (139 executed, 1 skipped by design: the
+- 149 deterministic JVM/core tests pass (148 executed, 1 skipped by design: the
   opt-in `NIGHTFALL_CALIBRATE=1` level-calibration generator). Three of them
   (`NightRunTest`, `ThemedNightRunTest`, `EndlessNightRunTest`) render a whole eight-hour
   night through the real render path. They cover nine
@@ -121,7 +121,12 @@
   and `FamilySpectrumTest` hold the synthesized families to a spectrum: rain to a
   published peak in the low kilohertz, and wind, winter, thunder, fire and water to
   the band each physical source occupies, which is what stops a bed drifting back to
-  noise that is flat to Nyquist.
+  noise that is flat to Nyquist. `SynthAuditTest` does the same for the three paths
+  those two rounds never measured: every noise colour against the slope its own name
+  states, every hum against a low-band motor and against every other hum (thirteen
+  names had measured one room at thirteen pitches), and the eighteen music profiles
+  against the four symptoms of ear-less synthesis — aliasing, a flat or rising top end,
+  a hard-edged crest, and a mix that is really one tone.
 - Endless night is measured rather than described. Its schedule is a function of rendered frames, so
   the tests hold it directly: the same seed renders bit-identical output and another seed differs; the
   pattern does not repeat at any lag (a repeat would agree at one lag far more than at the lags either
