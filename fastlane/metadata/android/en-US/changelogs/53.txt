@@ -1,0 +1,1 @@
+- sounds: thirteen hums become thirteen machines, and each shaping preset says what it is (#70)

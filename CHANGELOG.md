@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.12 — 2026-12-01
+
+- sounds: thirteen hums become thirteen machines, and each shaping preset says what it is (#70)
+
 ## 2.11 — 2026-11-30
 
 - sounds: stop the wind, winter, storm, fire and water beds running flat to Nyquist (#69)
