@@ -105,9 +105,15 @@ jobs:
   # (index mod shard count) of the sorted list. Naming them here would mean a new Night-category test
   # that no job mentions, and it would run nowhere while every job stayed green; dealing out the
   # discovered list cannot miss one. At three tagged classes each shard currently holds exactly one.
+  #
+  # Measured job wall time per shard over thirteen runs: shard 1 peaks at 16m56s (46913502743, and
+  # 15m25s in 46783718525), shard 3 at 13m55s (46907677987), shard 2 at 5m13s (46788465458). One cap
+  # covers all three, so it is the worst shard doubled for the twice-as-slow host: 16m56s is 33m52s,
+  # taken as 34. Shard 1 is the slowest class (EndlessNightRunTest), so no shard can hide a hang
+  # under this cap.
   core-night:
     runs-on: ubuntu-latest
-    timeout-minutes: 32
+    timeout-minutes: 34
     strategy:
       fail-fast: false
       matrix:
