@@ -16,14 +16,29 @@ concurrency:
   group: nightfall-publish-main
   cancel-in-progress: false
 # The work is split by cost, and every cap below is derived from the durations these jobs measured
-# on this repository rather than from one number covering everything. `:core:test` is the long pole
-# on its own — 23m39s inside the old single job and 29m33s as the standalone `core` job of
-# `android.yml` — and the release build that used to queue behind it (both flavours' R8, release
-# lint, the app unit tests) measures another 5 to 9 minutes. One job holding all of it with a
-# 40-minute cap therefore left about six minutes for a slow runner, and the run for 6e82937 spent
-# them: it was killed at 40m00s with `lintFdroidRelease` still running and nothing published.
-# `publish` stays the only job that holds the signing key, tags, or touches a release, so a failure
-# in either build job still leaves the repository and every published release exactly as they were.
+# on this repository rather than from one number covering everything. The release build that used to
+# queue behind `:core:test` (both flavours' R8, release lint, the app unit tests) measures 5 to 9
+# minutes and is the `apk` job below. `publish` stays the only job that holds the signing key, tags,
+# or touches a release, so a failure in any build job still leaves the repository and every published
+# release exactly as they were.
+#
+# Every cap here is the worst job wall time measured for that job, doubled, rounded up to the next
+# minute. The doubling is for the host, not for the work: the runner that killed run 46788465482 was
+# about twice as slow as the ones these measurements came from, which attempt 2 of the same run
+# proves by taking 44m24s (02:27:06 to 03:11:30) for the single `core` job against the 27m30s the
+# v2.13 run gave it. A cap sized to the measurement alone is a cap a slow host will meet.
+#
+# `:core:test` as one job is what does not fit, and the same measurements show why. Job wall time as
+# the single `core` job: 27m09s (46397629034), 49m07s (46465505106), 38m46s (46544033376), 27m30s
+# (46691503580), then 48m14s still inside `:core:test` when attempt 1 of 46788465482 was cancelled,
+# and 44m24s when attempt 2 finished. The same commit's 24 classes measure 29.1 minutes of test time,
+# so the top of that range is the host and not the suite — and a 50-minute cap sat one slow host away
+# from the whole release. No single number both covers a slow host and stays near a fast one's
+# runtime, so `core` is split the way `android.yml` split its own gate: the classes that are not
+# whole-night renders run in `core-tests`, and the three that are run one per `core-night` shard,
+# dealt from the sources by `tools/ci/night_shard.sh`. `core` stays the job name `publish` needs and
+# becomes the aggregator over them, so it still means "every core test passed".
+
 jobs:
   # Seconds of work: decide whether there is a release to make and prove the credentials exist
   # before 40 minutes of building is spent behind a secret nobody installed.
@@ -82,15 +97,19 @@ jobs:
       - name: Remove temporary signing key
         if: always()
         run: rm -f "$RUNNER_TEMP/nightfall-release.p12" "$RUNNER_TEMP/nightfall-release-certificate.der"
-  # Measured: `:core:test` took 23m39s here on a cached runner and 26m00s on the run that timed out,
-  # against 29m33s for the same task as `android.yml`'s standalone `core` job from a cold cache. This
-  # cap is that slowest measurement plus two thirds, which is the headroom a slower hosted runner
-  # needs. It needs neither the Android SDK nor a signing key.
-  core:
+  # Everything in `:core:test` that is not a whole-night render, plus the assertion that the split is
+  # complete. It needs neither the Android SDK nor a signing key.
+  #
+  # Measured job wall time for this shape, five runs: 9m36s, 11m56s and 12m11s for `android.yml`'s
+  # `core-tests` on 0773679, e9dadb2 and 208d540, then 7m31s and 9m08s for this job in probe runs
+  # 46795650316 and 46797485392. Worst 12m11s, doubled for the twice-as-slow host is 24m22s, taken as
+  # 25. Sized for one attempt deliberately: a transient fetch that kills this job is re-run from
+  # outside the run by `retry-failed-publish.yml`, so the cap does not pay for a second attempt.
+  core-tests:
     needs: prepare
     if: needs.prepare.outputs.needed == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,17 +121,123 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           gradle-version: '8.11.1'
-      - name: Core audio tests
-        run: ./gradlew --no-daemon :core:test
-  # Measured: the rest of the old build step after `:core:test` finished, from its own logs: app unit
-  # tests 3m26s (5m44s on the slow run), GitHub release compile and R8 1m36s, F-Droid's 2m00s,
-  # release lint 1m13s, and `check_release.py` about a second, plus setup and upload on top. This cap
-  # is three times that sum.
+      # Deliberately not wrapped in `gradle_with_retry.sh`: `retry-failed-publish.yml` already
+      # re-runs a failed publish once from outside the run, which is the only place the request is
+      # accepted, so a retry inside this job would spend the cap twice to duplicate it.
+      - name: Core JVM tests, everything that is not an eight-hour render
+        run: ./gradlew --no-daemon :core:test -PwithoutNight
+      # The count is the part that keeps the split honest rather than nominal: `core-night` deals out
+      # whatever carries `@Category(Night::class)` a slice at a time, so it covers every tagged class
+      # by construction; this proves the two halves still add up to the whole module.
+      - name: Every core test class ran, here or in a Night shard
+        run: |
+          mapfile -t all < <(
+            awk 'FNR == 1 { tagged = 0 }
+                 /^(internal |abstract |open )*class [A-Za-z0-9_]+Test[ {(:<]/ {
+                   name = $2; sub(/[^A-Za-z0-9_].*/, "", name); print name }' \
+              core/src/test/kotlin/dev/nightfall/core/*.kt | sort -u)
+          mapfile -t night < <(
+            awk 'FNR == 1 { tagged = 0 }
+                 /@Category\(Night::class\)/ { tagged = 1; next }
+                 /^(internal |abstract |open )*class [A-Za-z0-9_]+Test[ {(:<]/ {
+                   if (tagged) { name = $2; sub(/[^A-Za-z0-9_].*/, "", name); print name }
+                   tagged = 0 }' core/src/test/kotlin/dev/nightfall/core/*.kt | sort -u)
+          expected=$(( ${#all[@]} - ${#night[@]} ))
+          ran=$(ls core/build/test-results/test/TEST-*.xml | wc -l)
+          echo "$ran of ${#all[@]} core test classes reported results here; ${#night[@]} Night-category classes run in core-night."
+          if [ "$ran" -ne "$expected" ]; then
+            echo "::error::$expected classes should have run here (${#all[@]} test classes minus ${#night[@]} Night-category) and $ran did. A class that no job runs is a skipped test."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: core-release-reports-fast
+          path: |
+            core/build/reports/tests/test/
+            core/build/test-results/test/
+          retention-days: 14
+  # The three Night-category render proofs, one per shard, which is where the old job's 48 minutes
+  # went: EndlessNightRunTest alone is 487.1 s of the 29.1 minutes of test time this suite measures,
+  # ThemedNightRunTest 421.8 s and NightRunTest 209.1 s, while the other 21 classes together are 628 s.
+  # Running them one after another in a single fork is what made the job long; three jobs run them
+  # concurrently and the slowest shard sets the job time instead of the sum of all three.
+  #
+  # Measured job wall time per shard across the same five runs: shard 1 9m43s, 15m25s, 9m49s, 10m53s,
+  # 9m23s; shard 2 2m55s, 4m17s, 5m13s, 5m01s, 3m50s; shard 3 10m16s, 11m15s, 8m20s, 13m33s, 13m35s.
+  # One cap covers all three shards, so it is the worst shard of any run: 15m25s, doubled for the
+  # twice-as-slow host is 30m50s, taken as 31. The slowest shard is the slowest class —
+  # EndlessNightRunTest for shard 1 — so no shard is long enough to hide a hang behind this cap.
+  core-night:
+    needs: prepare
+    if: needs.prepare.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 31
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: '8.11.1'
+      - name: Deal this shard its share of the Night-category classes
+        id: share
+        run: bash tools/ci/night_shard.sh ${{ matrix.shard }} ${{ strategy.job-total }} core/src/test/kotlin
+      # `$TESTS` is deliberately unquoted: it is a string of `--tests <class>` pairs built by the
+      # script above, and word splitting is what turns it back into Gradle arguments.
+      - name: Core night render tests
+        if: steps.share.outputs.empty != 'true'
+        env:
+          TESTS: ${{ steps.share.outputs.tests }}
+        run: ./gradlew --no-daemon :core:test $TESTS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: core-release-reports-night-${{ matrix.shard }}
+          path: |
+            core/build/reports/tests/test/
+            core/build/test-results/test/
+          retention-days: 14
+  # `publish` needs this name to mean "every core test passed", and it meant that before the split, so
+  # it is the three jobs above aggregated rather than a test runner of its own. Same shape as
+  # `android.yml`'s: it fails, rather than being skipped, when a job it needs did not succeed, and it
+  # names the state — a cap that cancels a shard looks like `cancelled`, not `failure`, and a reader
+  # cannot tell them apart otherwise.
+  core:
+    needs: [prepare, core-tests, core-night]
+    if: always() && needs.prepare.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every core test job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS"
+          FAILED=$(printf '%s' "$RESULTS" | python3 -c 'import json,sys; print(" ".join(sorted(k + "=" + str(v["result"]) for k,v in json.load(sys.stdin).items() if v["result"] != "success")))')
+          if [ -n "$FAILED" ]; then
+            echo "::error::These core test jobs did not succeed: $FAILED"
+            exit 1
+          fi
+          echo "core-tests and every core-night shard succeeded"
+  # Measured job wall time, four release runs and the cancelled one's first attempt: 14m31s
+  # (46691503580), 17m45s (46544033376), 18m09s (46465505106), 15m42s (46397629034) and 18m05s
+  # (46788465482 attempt 1). Worst 18m09s, doubled for the twice-as-slow host is 36m18s, taken as 37.
+  # It was 25, which the 18m09s run came within seven minutes of — the same shape of number that
+  # cancelled `core`, so this one is sized from its own measurement too rather than from its tasks.
   apk:
     needs: prepare
     if: needs.prepare.outputs.needed == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 37
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
