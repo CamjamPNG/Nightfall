@@ -165,14 +165,19 @@ jobs:
   #
   # Measured job wall time per shard across the same five runs: shard 1 9m43s, 15m25s, 9m49s, 10m53s,
   # 9m23s; shard 2 2m55s, 4m17s, 5m13s, 5m01s, 3m50s; shard 3 10m16s, 11m15s, 8m20s, 13m33s, 13m35s.
-  # One cap covers all three shards, so it is the worst shard of any run: 15m25s, doubled for the
-  # twice-as-slow host is 30m50s, taken as 31. The slowest shard is the slowest class —
-  # EndlessNightRunTest for shard 1 — so no shard is long enough to hide a hang behind this cap.
+  # One cap covers all three shards, so it is the worst shard of any run. Measured per shard over
+  # seventeen runs (the five release runs above plus `android.yml`'s shards, which are the same
+  # script over the same classes): shard 1 5m30s to 16m56s (46913502743, then 15m25s in 46783718525
+  # and 12m57s in 46803139709), shard 2 2m24s to 5m13s (46788465458), shard 3 7m59s to 13m55s
+  # (46907677987). Doubled for the twice-as-slow host, 16m56s is 33m52s, taken as 34 — it was 31,
+  # sized from the 15m25s worst, and shard 1 measured 16m56s five runs later. The slowest shard is
+  # the slowest class — EndlessNightRunTest for shard 1 — so no shard is long enough to hide a hang
+  # behind this cap; if a shard ever dies at 34, split shard 1 rather than raise this again.
   core-night:
     needs: prepare
     if: needs.prepare.outputs.needed == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 31
+    timeout-minutes: 34
     strategy:
       fail-fast: false
       matrix:
