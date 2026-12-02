@@ -37,7 +37,7 @@ jobs:
   # cap. Every class still runs on every pull request.
   core-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
@@ -47,10 +47,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           gradle-version: '8.11.1'
-      # Measured in both runs of the split (attempts 1 and 2 of run 44923668180): 7m23s and 7m29s of
-      # tests, 7m50s and 8m10s of job. Its 14 classes were 5m25s when they ran behind nothing else; now
-      # they start beside nine sibling jobs, which is the number that matters. The cap is the worse of
-      # the two plus two thirds, the rule `release.yml` uses: 13m36s, taken as 14.
+      # Measured job wall time across thirteen runs, worst last: 6m09s (46465505103), 7m12s
+      # (46394711955), 8m02s (46461513308), 8m12s (46687939255), 8m31s (46540925021), 8m48s
+      # (46376431414), 9m36s (46691503581), 10m00s (46803139709), 10m39s (46809099916), 11m07s
+      # (46907677987), 11m56s (46783718525), 12m11s (46788465458) — and 14m14s when the old
+      # 14-minute cap killed it mid-`:core:test` in run 46781128113, which read as a `core`/`release`
+      # failure rather than as a cap. It was 14, sized from 8m10s on run 44923668180 before the tests
+      # grew. Doubled for the twice-as-slow host, 12m11s is 24m22s, taken as 25 — the same cap
+      # `release.yml` puts on this identical job shape (probes 46795650316 at 7m31s and 46797485392
+      # at 9m08s).
       #
       # `gradle_with_retry.sh` runs the same command a second time for one shape only: the attempt
       # wrote no failing test result and a `:compile…` or `:testClasses` task could not resolve a
@@ -201,10 +206,18 @@ jobs:
   # job's runtime rather than its bound. Split, each job pays 29s of setup, its own variant's compile
   # (at most half of the measured 5m12s of configure-and-compile) and its own channel's tests:
   # 0.5 + 3.3 + 7.9 = 11.7 min for the slower channel, two thirds of headroom over that is 19.5,
-  # taken as 20. Re-derive from two measured runs of the split, per the rule this file follows.
+  # taken as 20.
+  #
+  # Re-derived from eleven runs of the split, `Github` channel except where noted: 12m38s
+  # (46461513308), 10m59s (46465505103), 9m25s (46540925021), 12m44s (46544033459), 9m34s
+  # (46687939255), 12m41s (46691503581), 12m51s (46783718525), 10m34s (46788465458), 10m24s
+  # (46803139709), 9m54s (46809099916), 9m02s (46907677987); the `Fdroid` channel peaked at 10m58s
+  # in 46907677987. Worst 12m51s, doubled for the twice-as-slow host is 25m42s, taken as 26 — which
+  # is also the job's own retry shape: 29s of setup plus two 12m22s Gradle steps if
+  # `gradle_with_retry.sh` fires.
   unit-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 26
     strategy:
       fail-fast: false
       matrix:
@@ -344,9 +357,18 @@ jobs:
   # back reported through OnBackInvokedDispatcher, and edge-to-edge insets on a 36 window. It runs the
   # app unit tests only — no APK assemblies, no lint — restores the same Gradle cache as `unit`,
   # and nothing depends on it.
+  #
+  # Measured job wall time across fourteen runs, worst last: 13m11s (46465505103), 13m37s
+  # (46781128113), 14m57s (46544033459), 16m41s (46687939255), 16m51s (46783718525), 17m10s
+  # (46376431414), 17m30s (46394711955), 19m52s (46461513308), 20m25s (46809099916), 20m29s
+  # (46788465458), 20m33s (46540925021), 20m35s (46691503581), 20m47s (46803139709), 21m20s
+  # (46907677987). The last six land in a 55-second band from 20m25s to 21m20s, so the steady
+  # runtime is now 21m of the old 30 and a host 40% slower cancels it. Doubled for the
+  # twice-as-slow host, 21m20s is 42m40s, taken as 43, which also covers the retry wrapper's
+  # second Gradle step on both channels (29s + 2 × 20m47s).
   api36:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 43
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
