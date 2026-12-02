@@ -21,6 +21,17 @@ class PcmMixer(
         val source: Source,
         val trim: Float,
         val music: Boolean,
+        /**
+         * How far the brightness slider tilts this layer's top band across its whole range, in dB.
+         * The four families whose synthesis reads brightness itself get less than the rest: their own
+         * air band is already where the top of the slider lands, and 6 dB of tilt on a bed whose top
+         * falls at about 1 dB/octave flattens it on its own. Measured with the corners held at their
+         * shipped values, streams at full brightness still reached 22.1 % above 5 kHz and -0.65 dB/oct
+         * on the full 6 dB tilt. Wind and winter are exempt because their shipped defaults are not 0.5 -
+         * a narrower tilt would move names that ship at 0.9 - and a noise colour, a recording or a music
+         * profile has no synthesis brightness to share the budget with.
+         */
+        val brightTilt: Float,
         /** An endless-night companion: not the person's layer, and not theirs to see or count. */
         val companion: Boolean,
     ) {
@@ -136,7 +147,15 @@ class PcmMixer(
                     )
                 else -> EnvironmentSource(sampleRate, seed, s.kind, s.variant)
             }
-        val channel = Channel(layer, source, Levels.trim(s), s.music, companion)
+        val brightTilt =
+            when (s.kind) {
+                "rain",
+                "water",
+                "thunder",
+                "fire" -> 2.5f
+                else -> 6f
+            }
+        val channel = Channel(layer, source, Levels.trim(s), s.music, brightTilt, companion)
         channels[layer.id] = channel
         active.add(channel)
     }
@@ -300,7 +319,7 @@ class PcmMixer(
             val high = (1 - exp(-2 * PI * 4000 / sampleRate)).toFloat()
             val bass = 10f.pow((c.bass + tilt * -4) / 20).toFloat()
             val mid = 10f.pow(c.mid / 20).toFloat()
-            val treble = 10f.pow((c.treble + tilt * 4 + (bright - .5f) * 6) / 20).toFloat()
+            val treble = 10f.pow((c.treble + tilt * 4 + (bright - .5f) * ch.brightTilt) / 20).toFloat()
             val leftPan = sqrt((1 - pan) * .5f)
             val rightPan = sqrt((1 + pan) * .5f)
             val musicDuck = if (ch.music && settings.ducking) duck else 1f
