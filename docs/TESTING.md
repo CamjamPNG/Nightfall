@@ -107,8 +107,9 @@
   rejection of duplicate versions and preservation of code/audio in ABI options.
   Signed APK variants are additionally checked with Android's apksigner, aapt,
   zipalign and source-tag audio hashes before publication.
-- 149 deterministic JVM/core tests pass (148 executed, 1 skipped by design: the
-  opt-in `NIGHTFALL_CALIBRATE=1` level-calibration generator). Three of them
+- 162 deterministic JVM/core tests pass (160 executed, 2 skipped by design: the
+  opt-in `NIGHTFALL_CALIBRATE=1` level-calibration generator and the
+  `NIGHTFALL_SWEEP=1` slider-sweep table printer). Three of them
   (`NightRunTest`, `ThemedNightRunTest`, `EndlessNightRunTest`) render a whole eight-hour
   night through the real render path. They cover nine
   simultaneous non-silent sources, 512 allocated layers, unrelated-source phase
@@ -126,7 +127,14 @@
   states, every hum against a low-band motor and against every other hum (thirteen
   names had measured one room at thirteen pitches), and the eighteen music profiles
   against the four symptoms of ear-less synthesis — aliasing, a flat or rising top end,
-  a hard-edged crest, and a mix that is really one tone.
+  a hard-edged crest, and a mix that is really one tone. `SliderSweepTest` measures the
+  layer controls themselves, which every figure above was taken at the default of: a
+  5x5 brightness-by-intensity sweep for a representative of every family, all eleven
+  noise colours, three music profiles and two recordings, with the high- and low-pass at
+  the ends of their sliders, holds each bed to the shape its family is already held to at
+  the default, requires that no setting puts more than its family's share in the top,
+  that the shipped default still measures exactly where it did before the sweep existed,
+  and that brightness still moves every source above 0.7.
 - Endless night is measured rather than described. Its schedule is a function of rendered frames, so
   the tests hold it directly: the same seed renders bit-identical output and another seed differs; the
   pattern does not repeat at any lag (a repeat would agree at one lag far more than at the lags either

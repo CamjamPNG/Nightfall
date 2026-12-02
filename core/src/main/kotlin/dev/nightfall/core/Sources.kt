@@ -191,6 +191,38 @@ private val HUM =
         Humbed(.30f, .18f, .062f, .06f, 1.4f),
     )
 
+/**
+ * Brightness as a synthesis knee may use it.
+ *
+ * Every knee in the four families below is a linear ramp off the slider - rain's air corner is
+ * `airCut = .34 + brightness * .12` and its body knee `.16 + brightness * .08`, water, thunder and
+ * fire carry their own air ramps - so the top of the slider lifted those corners by a third of an
+ * octave to nearly an octave and moved the flat part of the bed up into the top octave. Measured
+ * over the whole slider at gain 0.35: heavy rain went from -1.62 dB/oct and 9.5 % of its energy
+ * above 5 kHz at the shipped setting to -0.67 and 16.5 % at brightest, and streams to -0.29 and
+ * 25.8 %. That is the bed v2.10 removed, rebuilt by a control.
+ *
+ * The shape is linear to [KNEE_ANCHOR] - every shipped default in these four families is exactly
+ * 0.5, so nothing the catalogue ships moves by a step - and then saturates: the top of the slider
+ * still moves a corner, but by a fraction of the octave a linear ramp gave it. Continuous with a
+ * continuous first derivative at the anchor, so crossing 0.5 is not a step in what a person hears.
+ *
+ * Wind and winter do not use it: their ramps are narrower (`air` tops out at 2.4 kHz), their beds
+ * hold their family shape at every brightness, and their shipped defaults run as high as 0.95, so a
+ * saturating form would move names that ship above the anchor.
+ */
+private fun knee(brightness: Float): Float {
+    if (brightness <= KNEE_ANCHOR) return brightness
+    val tight = (1f - KNEE_ANCHOR) * KNEE_SQUEEZE
+    return KNEE_ANCHOR + tight * (1f - exp(-(brightness - KNEE_ANCHOR) / tight))
+}
+
+/** The brightest shipped default in the four families that read [knee]. */
+private const val KNEE_ANCHOR = .5f
+
+/** Fraction of the range above the anchor that a full slider covers through [knee]. */
+private const val KNEE_SQUEEZE = .35f
+
 /** Stochastic physical-model textures. These are labeled synthesis, never field recordings. */
 class EnvironmentSource(
     private val rate: Int,
@@ -231,12 +263,16 @@ class EnvironmentSource(
         layer: Layer,
         settings: Settings,
     ) {
+        // Brightness as the knees may use it. Wind and winter already keep their shape across the
+        // whole slider, so they read the slider itself; the four families below carried ramps that
+        // pushed a corner far enough to rebuild the flat bed, so they read the saturating form.
+        val bright = knee(layer.brightness)
         val baseCutoff =
             when {
                 kind == "wind" || kind == "winter" -> .008f + layer.brightness * .025f
                 // Rain's body has to reach the low kilohertz: a knee at 460 Hz left the whole mid band
                 // to raw white noise, and that is the band a real rainfall spectrum peaks in.
-                kind == "rain" -> .16f + layer.brightness * .08f
+                kind == "rain" -> .16f + bright * .08f
                 else -> .06f
             }
         // Each water name is its own bed rather than one shared texture with two slopes: swell rate
@@ -433,7 +469,7 @@ class EnvironmentSource(
         val ringChance = (18 + layer.eventRate * 150) / rate
         // The bright band's top edge (a one-pole near 3 kHz) and the droplet tail's (-2 kHz): the bed
         // rolls off above the band water lives in, and a drop's click becomes a tap.
-        val airCut = .34f + layer.brightness * .12f
+        val airCut = .34f + bright * .12f
         // Wind and winter have one thing to keep out of the top octave rather than a whole band to
         // serve: the rustle of air over whatever the wind is over, which rolls off around the
         // kilohertz in every recording of it and was shipped flat to Nyquist. Moving water, a storm
@@ -442,12 +478,12 @@ class EnvironmentSource(
         val airCoefficient =
             when {
                 kind == "wind" || kind == "winter" -> .18f + layer.brightness * .09f
-                kind == "water" -> .12f + layer.brightness * .07f
-                kind == "thunder" || kind == "fire" -> .20f + layer.brightness * .06f
+                kind == "water" -> .12f + bright * .07f
+                kind == "thunder" || kind == "fire" -> .20f + bright * .06f
                 else -> airCut
             }
         val subCut = .02f
-        val dropCut = .24f + layer.brightness * .08f
+        val dropCut = .24f + bright * .08f
         val dropPitch = .018 + variant * .005
         // Rain's bed is pink, not flat white: its energy falls across the whole band instead of
         // sitting flat at the top of it. Chosen once per block, so the sample loop branches no more
