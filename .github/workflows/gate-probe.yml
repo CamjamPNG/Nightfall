@@ -3,7 +3,10 @@
 # shape that ships rather than from the old single job. Deleted before the pull request opens.
 name: Gate probe
 on:
-  workflow_dispatch:
+  # Not `workflow_dispatch`: GitHub dispatches only a workflow that exists on the default branch, and
+  # this branch is not it. A push to this branch is the trigger instead.
+  push:
+    branches: [ci/release-gate-shards]
 permissions:
   contents: read
 jobs:
