@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.14 — 2026-12-02
+
+- sounds: keep the brightness slider from pushing a bed back to flat (#72)
+
 ## 2.13 — 2026-12-01
 
 - sounds: give Piano Rain its piano back after three bed rebuilds (#71)

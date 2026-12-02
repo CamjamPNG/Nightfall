@@ -1,0 +1,1 @@
+- sounds: keep the brightness slider from pushing a bed back to flat (#72)
