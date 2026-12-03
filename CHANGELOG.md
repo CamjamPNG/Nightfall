@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15 — 2026-12-03
+
+- sounds: let a person hear the brightness ceiling and the beds rebuilt since v2.10 (#77)
+
 ## 2.14 — 2026-12-02
 
 - sounds: keep the brightness slider from pushing a bed back to flat (#72)

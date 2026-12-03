@@ -1,0 +1,1 @@
+- sounds: let a person hear the brightness ceiling and the beds rebuilt since v2.10 (#77)
