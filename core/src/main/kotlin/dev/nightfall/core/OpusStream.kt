@@ -235,14 +235,16 @@ class OpusCursor(
                 if (failure != null) return 0f
                 if (target >= next - buffer.size && target < next) {
                     start = max(start, target - buffer.size / 2)
+                    if (seeking == target) seeking = -1
                     return buffer[target % buffer.size]
                 }
                 // A miss restarts the decoder at the packet holding the head — a table lookup — unless
-                // that exact restart is already in flight, which keeps a waiting read from queueing the
-                // same seek again while a slow decoder is being built.
+                // that exact restart is already in flight, or is still being refilled, which keeps a
+                // waiting read from queueing the same seek again while a slow decoder is being built.
+                // `start` stays the producer's to move: a read that moved it to its own target would
+                // declare a window the ring does not hold.
                 if (restart != target && seeking != target) {
                     restart = target
-                    start = target
                 }
                 val left = (deadline - System.nanoTime()) / 1_000_000L
                 if (left <= 0) {
@@ -330,8 +332,11 @@ class OpusCursor(
             decoder = fresh
             nextPacket = file.packetAt(target)
             next = file.packetStart(nextPacket)
-            start = target
-            seeking = -1
+            // The ring is declared from the packet's own start, never from the target: the packet holds
+            // samples before the target, and declaring them already read would let the worker write a
+            // whole ring-length from `start` while it writes from `next` — over the slot of the sample
+            // the read that asked for this seek is waiting for.
+            start = next
             lastRead = System.currentTimeMillis()
             lock.notifyAll()
         }

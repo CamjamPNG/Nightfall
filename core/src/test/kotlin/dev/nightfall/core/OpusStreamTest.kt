@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 package dev.nightfall.core
 
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.*
 import org.junit.Test
@@ -14,6 +15,16 @@ class OpusStreamTest {
 
     /** How long a "nothing more happens" assertion watches before it believes it. */
     private val QUIET_SECONDS = 2L
+
+    /**
+     * Busy threads that stand in for a loaded host — more of them than the box has CPUs, so a read is
+     * descheduled rather than merely slowed — and how many wraps are read under them. Twelve rounds at
+     * the measured rate (8% to 87% of rounds red on the old arithmetic, from one busy thread to twelve
+     * on 2 vCPUs) is a red for the old code on any host this suite runs on.
+     */
+    private val BUSY_THREADS = Runtime.getRuntime().availableProcessors() + 2
+
+    private val BUSY_ROUNDS = 12
 
     /** A container whose packet `i` decodes to 480 samples of `i * 480 + j`, so a read is checkable. */
     private fun container(packets: Int = 9200): OpusFile {
@@ -174,6 +185,59 @@ class OpusStreamTest {
         assertEquals(1000f, cursor[1000], 0.001f)
         assertEquals(1001f, cursor[1001], 0.001f)
         recording.close()
+    }
+
+    /**
+     * The same wrap, with the host busy enough that a read is not scheduled the instant it is woken.
+     *
+     * The cursor's window test assumed `next` only moves forward. A reseek moves it back — `next`
+     * becomes the held packet's own start, up to one packet behind the head — and while `start` was
+     * set to the head, `full()` let the worker write a ring-length from `start` while it was writing
+     * from `next`. That is 440 samples too many, over `buffer[1000 % window]`, the very sample this
+     * read was waiting for; the window test then declared the head evicted, the read re-queued its
+     * own seek, and the cycle repeated once per 20 ms wake until the 500 ms deadline returned
+     * silence. Measured with four busy threads on 2 vCPUs: 55 of 100 rounds failed with "read 1000
+     * gave 0.0" before the fix, 0 of 100 after.
+     *
+     * The load is the point, not decoration. The worker fills the whole ring in under a millisecond
+     * with this fake decoder, so only a reader that is kept off the CPU for that millisecond ever
+     * sees a full ring — which is a real device under load, and was this box while a second Gradle
+     * build ran on it.
+     */
+    @Test
+    fun aWrapReadArrivesWhileTheHostIsBusy() {
+        val file = container()
+        val busy = AtomicBoolean(true)
+        val load =
+            List(BUSY_THREADS) {
+                Thread({
+                    var accumulator = 0L
+                    while (busy.get()) {
+                        for (k in 0 until 100_000) accumulator += (k xor accumulator.toInt()) * 31 + 7
+                    }
+                }, "Nightfall load").apply {
+                    isDaemon = true
+                    start()
+                }
+            }
+        try {
+            for (round in 0 until BUSY_ROUNDS) {
+                val recording = OpusRecording(file, ::decoder)
+                try {
+                    val cursor = recording.cursor()
+                    assertEquals("round $round sample 0", 0f, cursor[0], 0.001f)
+                    assertEquals("round $round sample 480", 480f, cursor[480], 0.001f)
+                    assertEquals("round $round sample 3000000", 3_000_000f, cursor[3_000_000], 0.001f)
+                    assertEquals("round $round held packet", 1000f, cursor[1000], 0.001f)
+                    assertEquals("round $round held packet", 1001f, cursor[1001], 0.001f)
+                } finally {
+                    recording.close()
+                }
+            }
+        } finally {
+            busy.set(false)
+            load.forEach { it.join(5_000) }
+        }
     }
 
     @Test

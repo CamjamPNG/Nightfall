@@ -197,6 +197,17 @@
   decode count, because a busy loop at end-of-file issues no decodes. Verified red on the old
   condition and green on the new one: less than 200 ms of CPU in two seconds, against a full
   interval's worth before.
+- A read head that walks past the end of its container arrives at the top of it, and it arrives
+  while the host is busy. The ring's window test assumed `next` only moves forward; a reseek moves it
+  back to the held packet's own start, so with `start` set to the head the worker wrote a ring-length
+  from `start` while writing from `next` — 440 samples past the head, over the very slot the read was
+  waiting for. The read then re-queued its own seek once per 20 ms wake and returned silence at the
+  500 ms deadline, which is the "expected 1000.0 but was 0.0" one local run reported during #77.
+  `aWrapReadArrivesWhileTheHostIsBusy` holds it with four busy threads on 2 vCPUs and twelve wraps:
+  red on the old window arithmetic (55 of 100 rounds returned 0.0 there; 8% to 87% across one to
+  twelve threads), green on the new. That the load is part of the claim is measured too — without it
+  the worker fills the whole ring in under a millisecond and the read is never off the CPU long
+  enough to see a full ring, which is why the suite was green while a loaded box was red.
 - Debug and unsigned release APKs build. Release lint reports zero errors;
   remaining warnings include dependency-version advisories and intentional
   foreground-media/wake-lock patterns.
