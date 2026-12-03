@@ -3,6 +3,7 @@ package dev.nightfall.core
 
 import java.io.File
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -62,6 +63,25 @@ class SampleClipTest {
             assertTrue("${file.name} does not fade in: $head at the start", head < 1e-4f)
             assertTrue("${file.name} does not fade out: $tail at the end", tail < 1e-4f)
         }
+    }
+
+    /**
+     * An audition length renders the same mix for longer rather than a different one. The committed
+     * clips are short because they ship, and a listening pass asks the tool for more of the same
+     * night: a render asked for six seconds has to be six seconds, or the longer file would quietly
+     * be the short one padded or cut.
+     */
+    @Test
+    fun aClipRendersAtAnyAuditionLength() {
+        val clip = Samples.all.first()
+        val audition = Samples.render(clip, 6.0)
+        assertEquals("6.0 s at the mixer's rate", Samples.RATE * 6, audition.frames)
+        assertTrue("the audition render is silent", Samples.peakDb(audition) > -60.0)
+        assertEquals(
+            "${clip.id} no longer renders at its recipe's length",
+            (clip.seconds * Samples.RATE).roundToInt(),
+            Samples.render(clip).frames,
+        )
     }
 
     /**

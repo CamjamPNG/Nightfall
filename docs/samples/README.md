@@ -113,6 +113,18 @@ first — it reproduced all thirteen files at the same byte lengths (2,013,032 i
 measurements. The bytes themselves are not bit-identical from run to run: the Opus encoder is not
 reproducible across processes, so the encoder's own output differs while the render under it does not.
 
+A listening pass wants more of the same night than a preview. The renderer takes an audition length
+in seconds as its second argument, and the Gradle property passes it through:
+
+```sh
+./gradlew :core:renderSamples -PnightfallSampleSeconds=90
+```
+
+That renders the same recipes at 90 seconds into `core/build/samples/` — still build products, not
+committed, and `SampleClipTest` keeps checking the committed previews against the length their
+recipe asks for rather than against a file in the tree. A length shorter than twice the two-second
+fade is refused, because a clip that is all fade is not a clip.
+
 `./gradlew :core:test` runs `SampleClipTest`, which reads every file in this directory and asserts it
 is a real Ogg Opus stream at 48 kHz stereo, that its length is the length its recipe asks for, and
 that a fresh render of that recipe peaks within 0.5 dB of the figure published above. A synth change

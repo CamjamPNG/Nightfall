@@ -47,4 +47,10 @@ tasks.register<JavaExec>("renderSamples") {
     classpath = sourceSets["test"].runtimeClasspath
     mainClass.set("dev.nightfall.core.SamplesKt")
     args(layout.buildDirectory.dir("samples").get().asFile.path)
+    // `-PnightfallSampleSeconds=90` renders the same recipes at a listening length instead of the
+    // committed preview length. The longer files go to a person, not to `docs/samples/`: the
+    // published clips stay short because they are committed and linked from the README.
+    providers.gradleProperty("nightfallSampleSeconds")
+        .orNull
+        ?.let { args(it) }
 }
