@@ -160,6 +160,16 @@ ask. These are short clips of the engine output, one per sound or mix, 20 to 30 
 - [**Brown noise**](docs/samples/brown-noise.ogg) — 1/f² noise, the plainest thing the app makes.
 - [**Lo-fi sleep music**](docs/samples/lo-fi-sleep-music.ogg) — the lo-fi music profile, generated at
   42 BPM.
+- [**Piano Rain**](docs/samples/piano-rain.ogg) — the preset: a soft piano above rain on a window,
+  piano-led at the balance v2.13 gave it.
+- [**Thunderstorm**](docs/samples/thunderstorm.ogg) — the storm family alone: rain with thunder
+  events, no themed plan moving under it.
+- [**Howling wind**](docs/samples/howling-wind.ogg) — the wind family at its brightest.
+- [**Airplane cabin**](docs/samples/airplane-cabin.ogg) — one hum, from the thirteen machines v2.12
+  rebuilt, on its own.
+- [**Rain on tent at brightness 1.0**](docs/samples/rain-on-tent-brightness-1.ogg) — the same rain
+  with the brightness slider at the top of its range, so the harshest the control allows can be heard
+  instead of only measured.
 
 These were rendered offline by the same synthesis code the app runs, at its own 48 kHz stereo rate
 and block size, with the bundled recordings it ships, and then encoded to Opus. They are not
@@ -356,7 +366,7 @@ it from the tree and `tools/check_release.py` fails the push that disagrees with
 document has to be trusted for a count. A `@Test` method is one test; **Runs by default** leaves
 out `@Ignore`d tests and the tests whose first statement skips them — `LevelCalibrationTest`'s
 generator waits for `NIGHTFALL_CALIBRATE=1` and `SliderSweepTest`'s table printer for
-`NIGHTFALL_SWEEP=1`, which is why `core` reads as 162 declared and 160 run rather than one number
+`NIGHTFALL_SWEEP=1`, which is why `core` reads as 163 declared and 161 run rather than one number
 that means both. `Robolectric` and `Plain JVM` are what
 the file's runner annotation says, not a guess. Everything in `app/src/test` executes twice in
 CI's `unit` job, once per channel; `app/src/testGithub` exists only in the `github` channel and
@@ -367,9 +377,9 @@ executes once. All of it runs on a JVM with no device, no emulator and no networ
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `app/src/test` | 109 | 109 | 0 | 0 | 99 | 10 | 0 |
 | `app/src/testGithub` | 93 | 93 | 0 | 0 | 24 | 69 | 0 |
-| `core/src/test` | 162 | 160 | 2 | 0 | 0 | 162 | 0 |
+| `core/src/test` | 163 | 161 | 2 | 0 | 0 | 163 | 0 |
 | `tools/tests` | 183 | 183 | 0 | 0 | 0 | 0 | 183 |
-| **Total** | 547 | 545 | 2 | 0 | 123 | 241 | 183 |
+| **Total** | 548 | 546 | 2 | 0 | 123 | 242 | 183 |
 <!-- test-counts:end -->
 
 `python3 tools/count_tests.py` prints that table, `--files` adds a row per file so a count can be

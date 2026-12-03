@@ -75,6 +75,14 @@ object Samples {
         return plan.toMix()
     }
 
+    /**
+     * The same phrase with one knob moved to a documented value, which is what the sliders are for:
+     * the brightness clip is this bed at the top of its own range rather than a different bed, so a
+     * listener hears the slider.
+     */
+    private fun phrase(text: String, tune: (Layer) -> Layer): Mix =
+        phrase(text).let { mix -> mix.copy(layers = mix.layers.map(tune)) }
+
     private fun clip(
         id: String,
         title: String,
@@ -129,6 +137,46 @@ object Samples {
                 24.0,
                 -12.53,
                 phrase("heavy rain on a metal roof with a fire"),
+            ),
+            clip(
+                "piano-rain",
+                "Piano Rain",
+                "the Piano Rain preset",
+                24.0,
+                -12.36,
+                preset("piano-rain"),
+            ),
+            clip(
+                "thunderstorm",
+                "Thunderstorm",
+                "the phrase \"thunderstorm\"",
+                24.0,
+                -16.56,
+                phrase("thunderstorm"),
+            ),
+            clip(
+                "howling-wind",
+                "Howling wind",
+                "the phrase \"howling wind\"",
+                20.0,
+                -16.32,
+                phrase("howling wind"),
+            ),
+            clip(
+                "airplane-cabin",
+                "Airplane cabin",
+                "the phrase \"airplane cabin\"",
+                20.0,
+                -17.86,
+                phrase("airplane cabin"),
+            ),
+            clip(
+                "rain-on-tent-brightness-1",
+                "Rain on tent at brightness 1.0",
+                "the phrase \"rain on a tent\" with brightness at 1.0",
+                20.0,
+                -20.17,
+                phrase("rain on a tent") { it.copy(brightness = 1f) },
             ),
         )
 

@@ -4,6 +4,7 @@ package dev.nightfall.core
 import java.io.File
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -43,6 +44,7 @@ class SampleClipTest {
 
             val signal = Samples.render(clip)
             val peak = Samples.peakDb(signal)
+            assertTrue("${file.name} renders silent: $peak dBFS", peak > -60.0)
             assertEquals(
                 "${file.name} was published at ${clip.peakDb} dBFS and renders at $peak: " +
                     "regenerate docs/samples with tools/render_samples.sh",
@@ -60,6 +62,36 @@ class SampleClipTest {
             assertTrue("${file.name} does not fade in: $head at the start", head < 1e-4f)
             assertTrue("${file.name} does not fade out: $tail at the end", tail < 1e-4f)
         }
+    }
+
+    /**
+     * The clips are evidence about the app only if the app's own engine rendered them. Every figure
+     * above comes from `Samples.render`, which builds a [PcmMixer] over the bundled recordings; a
+     * second synthesis compiled into this module's test source set would render a file that measures
+     * right and is not the sound the phone makes. So the tool's own class file has to name
+     * `PcmMixer`, and [PcmMixer] has to be the class compiled from `core`'s main source set rather
+     * than a copy shadowing it on the test classpath.
+     */
+    @Test
+    fun theClipsRenderThroughTheShippedEngine() {
+        val tool =
+            listOf("Samples.class", "SamplesKt.class").joinToString("") { name ->
+                val stream = Samples::class.java.getResourceAsStream("/dev/nightfall/core/$name")
+                requireNotNull(stream) { "$name is not on the test classpath" }
+                stream.use { String(it.readBytes(), Charsets.ISO_8859_1) }
+            }
+        assertTrue(
+            "the tool's class files never name dev.nightfall.core.PcmMixer: the clips are not " +
+                "rendered by the app's mixer",
+            tool.contains("dev/nightfall/core/PcmMixer"),
+        )
+
+        val origin = PcmMixer::class.java.protectionDomain.codeSource.location.toString()
+        assertFalse(
+            "PcmMixer is loaded from $origin, which is the test output rather than core's main " +
+                "source set: a copy there would render a different sound than the app",
+            origin.contains("kotlin/test"),
+        )
     }
 
     /**

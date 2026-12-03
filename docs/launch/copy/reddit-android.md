@@ -60,7 +60,7 @@ Body:
 > **How it's built.** A single 48 kHz stereo float mix feeds one `AudioTrack` from one
 > audio-priority thread, in 1024-frame blocks, with a soft limiter at the end. The
 > engine lives in a pure Kotlin module with no Android dependency, so it runs under
-> plain JUnit: 162 tests covering nine simultaneous sources, 512 allocated layers,
+> plain JUnit: 163 tests covering nine simultaneous sources, 512 allocated layers,
 > phase continuity across unrelated sources, limiters, seeded music generation, timer
 > fades, loop seams, spectral slope and click size at layer add/remove.
 >
@@ -81,7 +81,7 @@ Body:
 > fire" — and a local parser builds the layers at the intensity the words ask for. No
 > model, no server, no connection.
 >
-> **Hear it before you install it.** Eight clips, twenty to thirty seconds each, rendered
+> **Hear it before you install it.** Thirteen clips, twenty to thirty seconds each, rendered
 > offline by the same engine and encoded to Opus, are in the repository:
 > https://github.com/CamjamPNG/Nightfall/tree/main/docs/samples — that is the part of the
 > project a phone can't show you.

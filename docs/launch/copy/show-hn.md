@@ -40,12 +40,12 @@ names. Anything Camden submits there has to be in his own words, written by him.
 
 The audience mostly does not have an Android phone on their desk, so "install this
 APK" is the barrier the guidelines warn about. Two things a technical audience *can*
-evaluate without one: eight clips you can play in a browser, and an engine you can
+evaluate without one: thirteen clips you can play in a browser, and an engine you can
 clone and run.
 
-- **Hear the engine before installing anything.** `docs/samples/` holds eight Opus
+- **Hear the engine before installing anything.** `docs/samples/` holds thirteen Opus
   clips, twenty to thirty seconds each, rendered offline by the same synthesis code the
-  app runs — including a preset, a themed night's opening phase, and four mixes built by
+  app runs — including a preset, a themed night's opening phase, and ten mixes built by
   typing a phrase. `docs/samples/README.md` gives each clip's exact settings, its peak,
   its integrated loudness and its byte length, and a test (`SampleClipTest`) re-renders
   each recipe and fails if a level has moved. Nobody has listened to any of them with an
@@ -53,7 +53,7 @@ clone and run.
 - **A DSP core with no Android dependency.** `core/` is plain Kotlin/JVM: one 48 kHz
   stereo float mix, 1024-frame blocks, soft limiter, deterministic sources, timers.
   It runs as ordinary JUnit — `./gradlew :core:test` — so a reader can clone it and
-  watch the suite pass without an emulator or a device: 162 tests are defined, 160 run,
+  watch the suite pass without an emulator or a device: 163 tests are defined, 161 run,
   and the one skipped by default is an opt-in level-calibration generator. One of the
   suite renders an eight-hour night through the real render path.
 - **The render path is treated as a hard real-time constraint.** Zero allocations per
@@ -115,7 +115,7 @@ clone and run.
 
 1. Camden writes the submission and the comments himself, from the facts above.
 2. He is around for the day to answer — the guideline's "around to discuss" clause.
-3. There is a "try it" path that costs a reader nothing. That is now the eight clips in
+3. There is a "try it" path that costs a reader nothing. That is now the thirteen clips in
    `docs/samples/` — a browser and no install — with `./gradlew :core:test` and a
    release APK behind it for anyone who wants the code. Hardware is still unverified and
    should be said, not discovered.
