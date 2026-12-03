@@ -277,9 +277,33 @@ jobs:
   # `lintDebug` compiles the debug variant, and `assembleDebug` packages what that compilation
   # already produced, so the build gate's APK costs one more task here rather than a whole job.
   # lint `abortOnError = true` makes this a gate, not advice.
+  #
+  # The work is small and stable: job wall time across the thirty-two runs before this cap was
+  # written stayed between 3m01s and 4m22s, worst 4m22s in run 46781128113. The 15 this replaces
+  # was sized from that alone, and that is what it got wrong: it covered the work and not the
+  # resolve in front of it.
+  #
+  # Job 143891769542 of run 47000576162 (PR #77, 925a8a6) was cancelled 15m15s in with 14m33s of
+  # silence inside its single Gradle step — the daemon forked at 00:07:50, no task line was ever
+  # written, and the kill came at 00:22:23. It is not a cache miss and not the work growing: that
+  # attempt restored the same 543 MB dependency cache entry the re-run restored, and the re-run of
+  # this job passed in 3m30s (job 143900155489). The time went before the first task line, where
+  # Gradle writes nothing while it retries a repository — this repo measures that window at 315s
+  # per fetch (`gradle.properties`, seven tentatives from 5s) and up to two fetches deep, 630s, in
+  # job 141012596238 of run 46155973538. Whether this was that window or a stall in the same
+  # phase, the log says the same nothing, and the cap has to outlast one instead of ending in it:
+  #
+  #   the stall seen, then the work on a twice-as-slow host  14m33s + 2 × 4m22s     = 23m17s
+  #   three fetch budgets, then the retry wrapper's attempt  37s + 15m45s + 4m22s   = 20m44s
+  #   two fetch budgets, then its retry                      37s + 10m30s + 4m22s   = 15m29s
+  #
+  # 23m17s taken as 24. Every one of those shapes ended inside the old 15, and a cap kill is a
+  # cancellation, so `gradle_with_retry.sh` never got the exit code that would have started its
+  # second attempt. Nothing here makes a stall shorter: a burst that outlasts both attempts still
+  # ends red, and now it ends as a failure with the wrapper's summary, not as a cancellation.
   lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 24
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
