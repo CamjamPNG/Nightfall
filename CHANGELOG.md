@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.15.1 — 2026-12-03
+
+- fix: hold the ring's window to what the producer wrote, so a wrap read arrives on a busy host (#79)
+
 ## 2.15 — 2026-12-03
 
 - sounds: let a person hear the brightness ceiling and the beds rebuilt since v2.10 (#77)

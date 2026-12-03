@@ -1,0 +1,1 @@
+- fix: hold the ring's window to what the producer wrote, so a wrap read arrives on a busy host (#79)
