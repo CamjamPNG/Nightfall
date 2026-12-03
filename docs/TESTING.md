@@ -197,6 +197,30 @@
   decode count, because a busy loop at end-of-file issues no decodes. Verified red on the old
   condition and green on the new one: less than 200 ms of CPU in two seconds, against a full
   interval's worth before.
+- A read head that walks past the end of its container arrives at the top of it, and it arrives
+  while the host is busy. The ring's window test assumed `next` only moves forward; a reseek moves it
+  back to the held packet's own start, so with `start` set to the head the worker wrote a ring-length
+  from `start` while writing from `next` — 440 samples past the head, over the very slot the read was
+  waiting for. The read then re-queued its own seek once per 20 ms wake and returned silence at the
+  500 ms deadline, which is the "expected 1000.0 but was 0.0" one local run reported during #77.
+  `aWrapReadArrivesWhileTheHostIsBusy` holds it: more busy threads than the box has CPUs and twelve
+  wraps, red on the old arithmetic (8% to 87% of rounds returned 0.0 from one busy thread to twelve on
+  2 vCPUs; 0 of 200 unloaded) and green on the new (0 of 40–60 at every one of those loads). That the
+  load is part of the claim is measured too — with this fake decoder the worker fills the whole ring in
+  under a millisecond, and only a reader kept off the CPU for that millisecond ever sees a full ring,
+  which is why the suite was green while a loaded box was red.
+- The seek guard is cleared when it stops describing anything. `seeking` keeps a waiting read from
+  queueing a seek that is already in flight, so it may only live while that seek can still serve the
+  read: once the ring moves a window past it, stepping can never cover that index again and a flag kept
+  there refuses every later read of it for the full 500 ms — a stall on the render path over a seek no
+  read can repeat. `aReadAfterATimedOutSeekIsServedWhenItComesRoundAgain` builds that state on purpose:
+  a decoder that holds packet 2 past the deadline makes the read at 1000 time out mid-seek, one read at
+  90,000 then raises the oldest sample the ring holds to 42,000 without asking for 1000, and the return
+  to 1000 has to be served. Measured 0.955 s, red without the clear (499 ms, a second stall, 0.0) and
+  green with it (18 ms, one stall). Its `stalls` assertion is what stops it passing vacuously if the
+  window never moves, and the wait for the fill is a fact rather than a sleep: one decode past where the
+  worker stood, then a quiet interval, because a decode being held moves no counter and a quiet interval
+  alone would read a held decode as an idle worker.
 - Debug and unsigned release APKs build. Release lint reports zero errors;
   remaining warnings include dependency-version advisories and intentional
   foreground-media/wake-lock patterns.

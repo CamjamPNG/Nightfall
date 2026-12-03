@@ -71,7 +71,7 @@ an app cannot phone home, and they notice when a mixer labels synthesized rain a
 a field recording.
 
 The secondary audience reads or changes the DSP: the audio engine is a Kotlin
-module with no Android dependency and 164 tests. Most of them finish in seconds;
+module with no Android dependency and 166 tests. Most of them finish in seconds;
 `NightRunTest`, `ThemedNightRunTest` and `EndlessNightRunTest` render whole eight-hour nights
 through the real render path, and they are where the suite's minutes go.
 
@@ -111,9 +111,9 @@ two cannot disagree with each other or with the code:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `app/src/test` | 109 | 109 | 0 | 0 | 99 | 10 | 0 |
 | `app/src/testGithub` | 93 | 93 | 0 | 0 | 24 | 69 | 0 |
-| `core/src/test` | 164 | 162 | 2 | 0 | 0 | 164 | 0 |
+| `core/src/test` | 166 | 164 | 2 | 0 | 0 | 166 | 0 |
 | `tools/tests` | 183 | 183 | 0 | 0 | 0 | 0 | 183 |
-| **Total** | 549 | 547 | 2 | 0 | 123 | 243 | 183 |
+| **Total** | 551 | 549 | 2 | 0 | 123 | 245 | 183 |
 <!-- test-counts:end -->
 
 `python3 tools/count_tests.py --files` prints a row per file, so a count can be traced to
@@ -334,7 +334,7 @@ Each claim is checkable in the repository and each has its limit stated next to 
 | --- | --- | --- |
 | Playback needs no network, in either build | `PRIVACY.md`; the `fdroid` channel removes `INTERNET`, `ACCESS_NETWORK_STATE`, `REQUEST_INSTALL_PACKAGES` and `UPDATE_PACKAGES_WITHOUT_USER_ACTION` (`app/src/fdroid/AndroidManifest.xml`), and `tools/check_release.py` fails a release if either channel's permissions drift | The GitHub APK *does* have `INTERNET`, for its own update check; the claim is about playback and about the F-Droid build, not about every download |
 | The update channel is bounded, and it never interrupts a night | `README.md` "Updates"; `PRIVACY.md`: one manifest read at most every six hours after a successful check and never more than once every fifteen minutes, no upload; an install is refused while audio is playing or while playback state is unknown (`UpdateAutomation.mayInstallNow`) and waits for the stop | Installing needs no tap by default. The automatic check can be switched off, but *Check for updates* stays, so a check is always something the app can be made to do; it is still a network call from an app whose selling point is not making them, and no automatic update has been watched on a phone |
-| A DSP core with real tests | 164 JVM tests in `core/src/test/` (162 execute; the calibration generator and the slider-sweep table printer are opt-in), free of Android dependencies, three of which render eight-hour nights | Tests prove signal behavior, not that it sounds good to you |
+| A DSP core with real tests | 166 JVM tests in `core/src/test/` (164 execute; the calibration generator and the slider-sweep table printer are opt-in), free of Android dependencies, three of which render eight-hour nights | Tests prove signal behavior, not that it sounds good to you |
 | A sentence becomes a mix, on the device | `LocalPhraseInterpreter`; `Samples.kt` renders each documented phrase and refuses one that would not parse, and the thirteen clips in `docs/samples/` include ten built from phrases | It is a small local parser over the catalogue, not a language model: a phrase that matches nothing says so rather than inventing a mix, and nobody has heard the result on a phone |
 | No layer-count cap, and measured capacity instead | `MixerTest` no-cap case; the render-budget warning on Home | Your phone has finite CPU; a heavy mix can still underrun |
 | Endless night and themed nights | Eight-hour renders in `core`; endless night's worst hour-to-hour level difference is 0.22 LU, a themed night lands within 0.01 dB of the same mix with its plan off, and the closest two phases inside a theme are 0.88 dB apart by band profile | Those are level and spectrum measurements. No ear has heard a whole night of either on a phone |
