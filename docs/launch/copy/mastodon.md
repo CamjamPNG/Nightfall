@@ -44,10 +44,10 @@ showing once it is real, and this is the only channel in the kit that wants one.
 > Nightfall: a sleep-sound mixer for Android. 106 sounds, independent layers, no account,
 > no ads. Type "rain on a tent" and it builds the mix on the phone; play/pause is on the
 > lock screen and a Quick Settings tile, and the build with no network permission is on
-> the releases page. Eight clips you can hear first, no install:
+> the releases page. Thirteen clips you can hear first, no install:
 > https://github.com/CamjamPNG/Nightfall/tree/main/docs/samples
 >
-> 11.8 MB, 162 tests, and a README listing what's unverified — no overnight run on a
+> 11.8 MB, 164 tests, and a README listing what's unverified — no overnight run on a
 > device yet, and no ear has heard it on one.
 >
 > #FOSS #Android

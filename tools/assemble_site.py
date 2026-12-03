@@ -81,6 +81,16 @@ CLIPS = (
      "A fire whose crackles are generated at a settable rate rather than looped."),
     ("brown-noise", "Brown noise", "1/f² noise, the plainest thing the app makes."),
     ("lo-fi-sleep-music", "Lo-fi sleep music", "The lo-fi music profile, generated at 42&nbsp;BPM."),
+    ("piano-rain", "Piano Rain",
+     "The preset: a soft piano above rain on a window, piano-led at the balance v2.13 gave it."),
+    ("thunderstorm", "Thunderstorm",
+     "The storm family alone: rain with thunder events, no themed plan moving under it."),
+    ("howling-wind", "Howling wind", "The wind family at its brightest."),
+    ("airplane-cabin", "Airplane cabin",
+     "One hum, from the thirteen machines v2.12 rebuilt, on its own."),
+    ("rain-on-tent-brightness-1", "Rain on tent at brightness 1.0",
+     "The same rain with the brightness slider at the top of its range, so the harshest the "
+     "control allows can be heard instead of only measured."),
 )
 
 # The 1.11 release's `arm64-v8a` APK, the last one that carried raw PCM. It is a recorded

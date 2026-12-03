@@ -9,7 +9,7 @@ and the test, sound and clip counts are regenerated from the tree rather than ty
 
 None of the three needs anything that does not exist yet. All three link the
 repository, and the repository is where the new material is: the strip of four rendered
-screens under the README title, the eight clips in `docs/samples/`, and the six APKs on
+screens under the README title, the thirteen clips in `docs/samples/`, and the six APKs on
 the Releases page.
 
 **First**, r/droidappshowcase. It is the only subreddit on the list whose stated purpose
@@ -38,7 +38,7 @@ account with history in that subreddit and the author present in the comments.
 Show HN has facts but no draft, because HN's guideline forbids the post being
 generated text at all. [`copy/show-hn.md`](copy/show-hn.md) is what you would say in
 your own words, not something to paste. It is a much better pitch than it was: HN wants
-something a reader can try out, and eight clips in a browser are exactly that.
+something a reader can try out, and thirteen clips in a browser are exactly that.
 
 Four channels are closed and the reasons are quoted in
 [`copy/dropped.md`](copy/dropped.md). Don't spend a post finding out they are closed.

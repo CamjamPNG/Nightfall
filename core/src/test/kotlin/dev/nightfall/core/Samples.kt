@@ -75,6 +75,14 @@ object Samples {
         return plan.toMix()
     }
 
+    /**
+     * The same phrase with one knob moved to a documented value, which is what the sliders are for:
+     * the brightness clip is this bed at the top of its own range rather than a different bed, so a
+     * listener hears the slider.
+     */
+    private fun phrase(text: String, tune: (Layer) -> Layer): Mix =
+        phrase(text).let { mix -> mix.copy(layers = mix.layers.map(tune)) }
+
     private fun clip(
         id: String,
         title: String,
@@ -130,16 +138,60 @@ object Samples {
                 -12.53,
                 phrase("heavy rain on a metal roof with a fire"),
             ),
+            clip(
+                "piano-rain",
+                "Piano Rain",
+                "the Piano Rain preset",
+                24.0,
+                -12.36,
+                preset("piano-rain"),
+            ),
+            clip(
+                "thunderstorm",
+                "Thunderstorm",
+                "the phrase \"thunderstorm\"",
+                24.0,
+                -16.56,
+                phrase("thunderstorm"),
+            ),
+            clip(
+                "howling-wind",
+                "Howling wind",
+                "the phrase \"howling wind\"",
+                20.0,
+                -16.32,
+                phrase("howling wind"),
+            ),
+            clip(
+                "airplane-cabin",
+                "Airplane cabin",
+                "the phrase \"airplane cabin\"",
+                20.0,
+                -17.86,
+                phrase("airplane cabin"),
+            ),
+            clip(
+                "rain-on-tent-brightness-1",
+                "Rain on tent at brightness 1.0",
+                "the phrase \"rain on a tent\" with brightness at 1.0",
+                20.0,
+                -20.17,
+                phrase("rain on a tent") { it.copy(brightness = 1f) },
+            ),
         )
 
     /**
      * Renders [clip] and fades both ends. The mixer renders whole blocks, so the last block is
      * trimmed to the clip's exact length rather than padding the file.
      */
-    fun render(clip: Clip, recordings: (String) -> SampleData? = M.assetLoader()): M.Signal {
+    fun render(
+        clip: Clip,
+        seconds: Double = clip.seconds,
+        recordings: (String) -> SampleData? = M.assetLoader(),
+    ): M.Signal {
         val mixer = PcmMixer(RATE, BLOCK, recordings)
         mixer.sync(clip.mix)
-        val frames = (clip.seconds * RATE).roundToInt()
+        val frames = (seconds * RATE).roundToInt()
         val left = FloatArray(frames)
         val right = FloatArray(frames)
         val buffer = FloatArray(BLOCK * 2)
@@ -216,14 +268,22 @@ object Samples {
  */
 fun main(args: Array<String>) {
     val out = File(args.firstOrNull() ?: "build/samples").apply { mkdirs() }
+    // The second argument is an audition length: the committed set is 20 to 30 seconds because it
+    // ships, and a listening pass wants more of the same mix. `tools/render_samples.sh` never passes
+    // one, so what it publishes is what the README describes.
+    val audition = args.getOrNull(1)?.toDoubleOrNull()
+    require(audition == null || audition >= Samples.FADE_SECONDS * 2) {
+        "an audition length has to clear both fades"
+    }
     println("clip                          seconds    peak dBFS    integrated LUFS    recipe")
     for (clip in Samples.all) {
-        val signal = Samples.render(clip)
+        val seconds = audition ?: clip.seconds
+        val signal = Samples.render(clip, seconds)
         File(out, "${clip.id}.wav").writeBytes(Samples.wav(signal))
         println(
             "%-29s %6.1f      %7.2f    %8.2f          %s".format(
                 clip.id,
-                clip.seconds,
+                seconds,
                 Samples.peakDb(signal),
                 M.integratedLufs(signal),
                 clip.recipe,
