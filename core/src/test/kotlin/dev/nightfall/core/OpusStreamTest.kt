@@ -26,6 +26,9 @@ class OpusStreamTest {
 
     private val BUSY_ROUNDS = 12
 
+    /** How long a decoder holds one packet: past the 500 ms a read waits, so the read times out. */
+    private val HOLD_MS = 700L
+
     /** A container whose packet `i` decodes to 480 samples of `i * 480 + j`, so a read is checkable. */
     private fun container(packets: Int = 9200): OpusFile {
         val table = packets * 8
@@ -55,8 +58,13 @@ class OpusStreamTest {
         return OpusFile.parse(bytes)
     }
 
-    /** Packet `i` carries its own index in four bytes, so a restarted decoder still knows where it is. */
-    private class Fake(private val open: AtomicInteger) : OpusPackets {
+    /**
+     * Packet `i` carries its own index in four bytes, so a restarted decoder still knows where it is.
+     * [hold] is handed that index before the packet decodes, so one test can make the decoder take
+     * longer than a read waits for exactly the packet it needs.
+     */
+    private class Fake(private val open: AtomicInteger, private val hold: ((Int) -> Unit)? = null) :
+        OpusPackets {
         override val outputRate = 24000
 
         init {
@@ -69,6 +77,7 @@ class OpusStreamTest {
                     ((packet[1].toInt() and 0xFF) shl 8) or
                     ((packet[2].toInt() and 0xFF) shl 16) or
                     ((packet[3].toInt() and 0xFF) shl 24)
+            hold?.invoke(index)
             for (j in 0 until 480) out[j] = index * 480f + j
             return 480
         }
@@ -79,13 +88,13 @@ class OpusStreamTest {
     }
 
     /** A decoder factory that refuses a configuration without the Opus identification header. */
-    private fun decoder(config: ByteArray): OpusPackets? {
+    private fun decoder(config: ByteArray, hold: ((Int) -> Unit)? = null): OpusPackets? {
         val magic = String(config, 0, minOf(8, config.size), Charsets.US_ASCII)
         if (magic != "OpusHead") {
             refused.addAndGet(1)
             return null
         }
-        return Fake(open)
+        return Fake(open, hold)
     }
 
     /**
@@ -129,6 +138,34 @@ class OpusStreamTest {
             if (System.nanoTime() > deadline)
                 fail("$what: ${open.get()} decoders open after ${seconds}s, expected under $limit")
             Thread.sleep(20)
+        }
+    }
+
+    /**
+     * Waits for the fill the worker is in to end: one decode past where it stood when this was called,
+     * then a quiet interval. The first phase is what makes this a fact rather than a sleep — a decode
+     * that is being held moves no counter, so a quiet interval alone would read a held decode as an
+     * idle worker — and the second is what says the refill of a full ring has stopped.
+     */
+    private fun awaitFill(decodes: AtomicInteger, quietMs: Long = 100, seconds: Long = 15) {
+        val deadline = System.nanoTime() + seconds * 1_000_000_000L
+        val entry = decodes.get()
+        while (decodes.get() == entry) {
+            if (System.nanoTime() > deadline) fail("the worker issued no decode past $entry in ${seconds}s")
+            Thread.sleep(10)
+        }
+        var seen = decodes.get()
+        var quietSince = System.nanoTime()
+        while (true) {
+            if (System.nanoTime() > deadline) fail("the worker was still decoding after ${seconds}s")
+            Thread.sleep(10)
+            val now = decodes.get()
+            if (now != seen) {
+                seen = now
+                quietSince = System.nanoTime()
+            } else if (System.nanoTime() - quietSince >= quietMs * 1_000_000L) {
+                return
+            }
         }
     }
 
@@ -237,6 +274,63 @@ class OpusStreamTest {
         } finally {
             busy.set(false)
             load.forEach { it.join(5_000) }
+        }
+    }
+
+    /**
+     * A read after a timed-out seek is served when it comes round again.
+     *
+     * `seeking` exists to keep a read from queueing a seek that is already in flight, so it has to stop
+     * describing anything the moment the ring moves a window past the seek's target: stepping can never
+     * bring that index back, only another seek can. Held past that point it refuses every later read of
+     * that index — the read queues no restart, the worker has nothing to do, and the 500 ms deadline
+     * answers silence. That is the first sample of a wrap crossfade going quiet one cycle after a
+     * stalled read at its own start, and it is a 500 ms stall on the render path, not one bad sample.
+     *
+     * The held decode is the setup, not the defect: it makes the read at 1000 time out while the seek it
+     * asked for is still being built, which leaves `seeking` at 1000 with no read left to clear it. The
+     * read at 90,000 then raises the oldest sample the ring still holds to 42,000, a full length past
+     * 1000, without ever asking for it — which is what a head does between one crossfade and the next.
+     * Measured on this tree before the clear: the return to 1000 waited 499 ms, counted a second stall
+     * and returned 0.0; with it, 18 ms and 1000.0. The trailing `stalls` assertion is what stops the
+     * test passing vacuously if the window never moves.
+     */
+    @Test
+    fun aReadAfterATimedOutSeekIsServedWhenItComesRoundAgain() {
+        val file = container()
+        val armed = AtomicBoolean(false)
+        val held = AtomicBoolean(true)
+        val decodes = AtomicInteger()
+        val recording =
+            OpusRecording(
+                file,
+                { config ->
+                    decoder(config) { index ->
+                        decodes.incrementAndGet()
+                        if (armed.get() && index == 2 && held.compareAndSet(true, false))
+                            Thread.sleep(HOLD_MS)
+                    }
+                },
+            )
+        try {
+            val cursor = recording.cursor()
+            assertEquals(0f, cursor[0], 0.001f)
+            assertEquals(480f, cursor[480], 0.001f)
+            assertEquals(3_000_000f, cursor[3_000_000], 0.001f)
+            armed.set(true)
+            // Packet 2 holds sample 1000, and its decode outlasts the deadline, so this read times out
+            // with the seek it queued still in flight.
+            assertEquals("the slow decode blocks the read", 0f, cursor[1000], 0.0f)
+            assertEquals("one deliberate stall", 1, recording.stalls)
+            awaitFill(decodes)
+            // A read inside the filled ring, which raises the oldest sample it still holds past 1000.
+            assertEquals(90_000f, cursor[90_000], 0.001f)
+            awaitFill(decodes)
+            // The head comes back to the top of its file, and the seek that timed out still named it.
+            assertEquals(1000f, cursor[1000], 0.001f)
+            assertEquals("the return to 1000 cost nothing", 1, recording.stalls)
+        } finally {
+            recording.close()
         }
     }
 

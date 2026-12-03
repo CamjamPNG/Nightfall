@@ -239,10 +239,14 @@ class OpusCursor(
                     return buffer[target % buffer.size]
                 }
                 // A miss restarts the decoder at the packet holding the head — a table lookup — unless
-                // that exact restart is already in flight, or is still being refilled, which keeps a
-                // waiting read from queueing the same seek again while a slow decoder is being built.
-                // `start` stays the producer's to move: a read that moved it to its own target would
-                // declare a window the ring does not hold.
+                // that exact restart is already in flight, which keeps a waiting read from queueing the
+                // same seek again while a slow decoder is being built. `start` stays the producer's to
+                // move: a read that moved it to its own target would declare a window the ring does not
+                // hold. And a seek is only worth suppressing while it can still serve the read: once the
+                // ring has moved a window past it, no amount of stepping covers that index again, so a
+                // flag kept there refuses every later read of it for the full deadline — silence on the
+                // render path over a seek that can never be repeated.
+                if (seeking >= 0 && seeking < next - buffer.size) seeking = -1
                 if (restart != target && seeking != target) {
                     restart = target
                 }
