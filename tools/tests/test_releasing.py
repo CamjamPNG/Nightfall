@@ -335,5 +335,41 @@ class SiteArtifactTest(unittest.TestCase):
             for apk in repo.glob("*.apk"): apk.unlink()
             with self.assertRaises(ValueError): site.assemble(root / "other", self.page(), repo)
 
+    def test_every_player_ships_its_clip_and_fetches_nothing_until_pressed(self):
+        """The real landing page, assembled for real, must produce one working player per clip."""
+        with tempfile.TemporaryDirectory() as tmp:
+            out = site.assemble(pathlib.Path(tmp) / "site", self.page())
+            players = site.check_audio(out)
+            self.assertEqual(len(players), len(site.CLIPS))
+            self.assertEqual([p["src"] for p in players],
+                             [f"samples/{stem}.ogg" for stem, _, _ in site.CLIPS])
+            for player in players:
+                self.assertEqual(player["preload"], "none", player)
+                self.assertTrue((out / player["src"]).is_file(), player["src"])
+            self.assertEqual(sorted(p.name for p in (out / "samples").glob("*.ogg")),
+                             sorted(f"{stem}.ogg" for stem, _, _ in site.CLIPS))
+            self.assertFalse((site.LANDING / "samples").exists(),
+                             "the clips live in docs/samples; a second copy under docs/site would be a duplicate")
+
+    def test_a_referenced_clip_the_artifact_does_not_carry_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = site.assemble(pathlib.Path(tmp) / "site", self.page())
+            (out / "samples" / "howling-wind.ogg").unlink()
+            with self.assertRaisesRegex(ValueError, "howling-wind.ogg"): site.check_audio(out)
+
+    def test_a_player_that_would_prefetch_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = site.assemble(pathlib.Path(tmp) / "site", self.page())
+            page = out / "index.html"
+            page.write_text(page.read_text().replace('preload="none"', 'preload="auto"', 1))
+            with self.assertRaisesRegex(ValueError, "before a press"): site.check_audio(out)
+
+    def test_a_page_with_no_player_at_all_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = pathlib.Path(tmp) / "site"
+            out.mkdir()
+            (out / "index.html").write_text("<html><body><p>a page about sound</p></body></html>")
+            with self.assertRaisesRegex(ValueError, "no <audio> element"): site.check_audio(out)
+
 
 if __name__ == "__main__": unittest.main()

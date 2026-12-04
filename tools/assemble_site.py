@@ -300,6 +300,44 @@ def check_links(out):
         raise ValueError("The page links to files the artifact does not carry: " + ", ".join(broken))
 
 
+class _Players(html.parser.HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.players = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "audio":
+            self.players.append(dict(attrs))
+
+
+def check_audio(out):
+    """Refuse an artifact whose players would 404, or would fetch a clip before a press.
+
+    `preload="none"` is the whole reason a visitor who does not want to listen downloads nothing:
+    a browser left to guess pulls the clips on the page up front. A player whose `src` the artifact
+    does not carry is worse than an absent one — it draws a control that cannot play. Returns the
+    players it accepted, so a test can count them instead of trusting its own grep.
+    """
+    parser = _Players()
+    parser.feed((out / "index.html").read_text())
+    if not parser.players:
+        raise ValueError("docs/site/index.html ships no <audio> element, so the page cannot play a clip")
+    missing, eager = [], []
+    for player in parser.players:
+        src = player.get("src", "")
+        if not src or not (out / src).is_file():
+            missing.append(src or "(a player with no src)")
+        if player.get("preload") != "none":
+            eager.append(src or "(a player with no src)")
+    if missing:
+        raise ValueError("The page plays clips the artifact does not carry: " + ", ".join(missing))
+    if eager:
+        raise ValueError(
+            "These players would fetch their clip before a press: " + ", ".join(eager)
+            + "; every <audio> needs preload=\"none\" so a visitor downloads nothing until they ask")
+    return parser.players
+
+
 def assemble(out, release, repository=None, summary=None, root=ROOT):
     """Render the landing page for `release`, and add the generated repository when there is one."""
     out = pathlib.Path(out)
@@ -322,6 +360,7 @@ def assemble(out, release, repository=None, summary=None, root=ROOT):
     for name in ("style.css", "icon.png"):
         if not (out / name).is_file(): raise ValueError("Landing page is missing " + name)
     check_links(out)
+    check_audio(out)
     return out
 
 
