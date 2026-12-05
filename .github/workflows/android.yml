@@ -396,6 +396,34 @@ jobs:
   # runtime is now 21m of the old 30 and a host 40% slower cancels it. Doubled for the
   # twice-as-slow host, 21m20s is 42m40s, taken as 43, which also covers the retry wrapper's
   # second Gradle step on both channels (29s + 2 × 20m47s).
+  #
+  # That cap was met, and not by work. Job 145700745537 of run 47528657963 (`api36` on #81) was
+  # cancelled at 43m17s: its daemon forked at 14:07:35, wrote two lines, and the next byte in the
+  # log would have been the first `> Task` — forty-two minutes and twenty-three seconds of nothing,
+  # with the kill at 14:49:59. There is no work in that window to size a cap for. The re-run of the
+  # same commit (attempt 2, job 145713502235) passed in 20m34s with its first task line 17s in, so
+  # the suite, the cache and the commit were fine; the sibling `unit-tests` jobs of attempt 1 ran
+  # the same two test tasks in 10m19s and 10m43s in the same minutes, so the pool's network was
+  # fine too. What is left is a host-local stall in the phase before the first task line, where
+  # Gradle writes nothing while it retries a repository (`gradle.properties` measures that window at
+  # 315s per fetch) — the shape `lint` was cancelled by on #77 and the shape `core-night` lost 15m51s
+  # to on #63.
+  #
+  # So the cap stays 43 (the work is 20m34s of the band, doubled, with the retry wrapper's second
+  # channel in it — the number is not what failed) and what changes is that the stall cannot spend
+  # the whole budget. The wrapper now ends an attempt that reaches no task line within
+  # `GRADLE_FIRST_TASK_TIMEOUT` seconds and retries it, and 720s is sized from the two silences this
+  # repository has measured rather than from a guess: a healthy hand-off is 17s (34s doubled), the
+  # longest legitimate pre-task window is the 630s fetch recorded in `gradle.properties`, and the
+  # stall was 2543s. Under it the worst case ends inside the cap:
+  #
+  #   setup, then a stall ended by the watchdog, then a full retry  48s + 12m + 21m  = 33m48s
+  #   the same, with the second attempt stalling too               48s + 12m + 12m  = 24m48s red
+  #
+  # Both are inside 43 with room for a slow host, and neither is a cancellation: the first retries
+  # once, the second fails the job with the reason in its summary. A hang that reaches no task line
+  # is now caught at 12m instead of 43, so the cap is still a hang detector rather than the only
+  # thing standing between a stall and a merge.
   api36:
     runs-on: ubuntu-latest
     timeout-minutes: 43
@@ -411,8 +439,11 @@ jobs:
       - name: Install Android SDK packages
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"'
       # Same retry as `unit`, on the API 36 runtime: a transient fetch that stopped test
-      # compilation is retried once, a failing test never is.
+      # compilation is retried once, a failing test never is. The watchdog is set here and nowhere
+      # else: this job's suite is 20m of a 43m budget, so a silent stall is what the cap meets.
       - name: App unit tests on the API 36 runtime
+        env:
+          GRADLE_FIRST_TASK_TIMEOUT: '720'
         run: bash tools/ci/gradle_with_retry.sh ./gradlew --no-daemon :app:testGithubDebugUnitTest :app:testFdroidDebugUnitTest -PnightfallRobolectricSdk=36
       # The two Android 16 assertions skip themselves below API 36, so a job that lost the sandbox
       # property would still be green while measuring nothing. Fail instead.

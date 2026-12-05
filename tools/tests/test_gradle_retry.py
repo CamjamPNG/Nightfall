@@ -139,6 +139,46 @@ SHAPES = {
         ),
         "results": {},
     },
+    # The shape `api36` was cancelled by on #81: the daemon forks, writes two lines, and then nothing
+    # at all for as long as anyone is willing to wait. It still sleeps when replayed, so a wrapper
+    # with no watchdog would sit here rather than pass, which is what its cap saw.
+    "stall-before-task": {
+        "exit": 137,
+        "log": (
+            "To honour the JVM settings for this build a single-use Daemon process will be forked.\n"
+            "Daemon will be stopped at the end of the build \n"
+        ),
+        "sleep": 60,
+        "results": {},
+    },
+    # Silence that is not a stall: a task line, then the task itself runs without writing a byte.
+    "silent-test-task": {
+        "exit": 0,
+        "log": "> Task :app:testGithubDebugUnitTest\n",
+        "sleep": 4,
+        "postlog": "BUILD SUCCESSFUL in 9m 29s\n",
+        "results": {WORKING: PASSING_SUITE},
+    },
+    # A fetch that is slow before the first task line and then fails on a missing artifact: the
+    # watchdog must leave it alone, and the existing 404 rule must refuse the retry.
+    "slow-fetch-then-404": {
+        "exit": 1,
+        "log": "To honour the JVM settings for this build a single-use Daemon process will be forked.\n",
+        "sleep": 2,
+        "postlog": (
+            "> Task :app:compileGithubDebugUnitTestKotlin FAILED\n"
+            "\n"
+            "* What went wrong:\n"
+            "Execution failed for task ':app:compileGithubDebugUnitTestKotlin'.\n"
+            "> Could not resolve all files for configuration ':app:githubDebugUnitTestCompileClasspath'.\n"
+            "   > Could not resolve com.example:missing:2.0.\n"
+            "     > Could not GET 'https://repo.maven.apache.org/maven2/com/example/missing/2.0/"
+            "missing-2.0.pom'. Received status code 404 from server: Not Found\n"
+            "\n"
+            "BUILD FAILED in 2m 4s\n"
+        ),
+        "results": {},
+    },
 }
 
 FAKE_GRADLEW = '''#!/usr/bin/env python3
@@ -147,6 +187,7 @@ import json
 import os
 import pathlib
 import sys
+import time
 
 SHAPES = json.loads(os.environ["FAKE_SHAPE_TABLE"])
 
@@ -160,6 +201,11 @@ with open(os.environ["FAKE_CALLS"], "a") as calls:
 spec = SHAPES[shape]
 sys.stdout.write("[fake gradlew] invocation %d: %s\\n" % (index + 1, shape))
 sys.stdout.write(spec["log"])
+sys.stdout.flush()
+if spec.get("sleep"):
+    time.sleep(spec["sleep"])
+sys.stdout.write(spec.get("postlog", ""))
+sys.stdout.flush()
 for name, body in spec["results"].items():
     target = pathlib.Path(name)
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -169,7 +215,7 @@ sys.exit(spec["exit"])
 
 
 class GradleRetryTest(unittest.TestCase):
-    def run_wrapper(self, shapes, summary=True):
+    def run_wrapper(self, shapes, summary=True, first_task_timeout=None):
         """Runs the wrapper on a fake `./gradlew` that replays `shapes`, one per invocation."""
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -192,6 +238,8 @@ class GradleRetryTest(unittest.TestCase):
         )
         if summary:
             environment["GITHUB_STEP_SUMMARY"] = str(root / "summary.md")
+        if first_task_timeout is not None:
+            environment["GRADLE_FIRST_TASK_TIMEOUT"] = str(first_task_timeout)
         run = subprocess.run(
             ["bash", str(SCRIPT), "./gradlew", "--no-daemon", ":core:test"],
             cwd=checkout,
@@ -280,6 +328,43 @@ class GradleRetryTest(unittest.TestCase):
         self.assertIn("::error title=Gradle retry failed::", run.stdout)
         self.assertIn("Attempt 2:** failed with exit code 1", report)
         self.assertIn("Unresolved reference: bar", run.stdout, "the second attempt's own output is kept")
+
+    def test_a_stall_before_the_first_task_line_is_ended_and_retried(self):
+        run, calls, report = self.run_wrapper(["stall-before-task", "passes"], first_task_timeout=2)
+        self.assertEqual(calls, ["stall-before-task", "passes"], "the stalled attempt is the one retried")
+        self.assertEqual(run.returncode, 0, "the job is the retry's")
+        self.assertIn("Gradle attempt stalled", run.stdout)
+        self.assertIn("**Decision:** retried once", report)
+        self.assertIn("never reached a task line and wrote nothing for 2s", report)
+        self.assertIn("green because of the retry", report)
+
+    def test_a_stall_that_repeats_fails_the_job_instead_of_waiting_for_the_cap(self):
+        run, calls, report = self.run_wrapper(["stall-before-task", "stall-before-task"], first_task_timeout=2)
+        self.assertEqual(calls, ["stall-before-task", "stall-before-task"], "two attempts, and no third")
+        self.assertEqual(run.returncode, 1, "red, which reads better than the cancellation this replaces")
+        self.assertIn("::error title=Gradle stalled twice::", run.stdout)
+        self.assertIn("rather than at its cap", report)
+
+    def test_a_task_line_disarms_the_watchdog_for_the_silence_inside_a_task(self):
+        run, calls, report = self.run_wrapper(["silent-test-task"], first_task_timeout=2)
+        self.assertEqual(calls, ["silent-test-task"], "a test task that writes nothing for its duration is work, not a stall")
+        self.assertEqual(run.returncode, 0)
+        self.assertNotIn("stalled", run.stdout)
+        self.assertIn("BUILD SUCCESSFUL in 9m 29s", run.stdout, "the attempt's output still streams")
+
+    def test_without_the_variable_a_slow_start_is_left_alone(self):
+        run, calls, report = self.run_wrapper(["slow-fetch-then-404", "passes"])
+        self.assertEqual(calls, ["slow-fetch-then-404"], "no watchdog, and a 404 is never retried either")
+        self.assertEqual(run.returncode, 1)
+        self.assertNotIn("stalled", run.stdout)
+        self.assertIn("status code 404", report)
+
+    def test_the_watchdog_does_not_override_the_permanent_failure_rules(self):
+        run, calls, report = self.run_wrapper(["slow-fetch-then-404", "passes"], first_task_timeout=30)
+        self.assertEqual(calls, ["slow-fetch-then-404"], "a fetch that answers 404 is a defect, not weather")
+        self.assertEqual(run.returncode, 1)
+        self.assertNotIn("stalled", run.stdout)
+        self.assertIn("**Decision:** not retried", report)
 
     def test_the_wrapper_runs_without_a_job_summary(self):
         run, calls, _ = self.run_wrapper(["fetch-429", "passes"], summary=False)

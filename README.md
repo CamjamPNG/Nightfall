@@ -378,8 +378,8 @@ executes once. All of it runs on a JVM with no device, no emulator and no networ
 | `app/src/test` | 109 | 109 | 0 | 0 | 99 | 10 | 0 |
 | `app/src/testGithub` | 93 | 93 | 0 | 0 | 24 | 69 | 0 |
 | `core/src/test` | 166 | 164 | 2 | 0 | 0 | 166 | 0 |
-| `tools/tests` | 191 | 191 | 0 | 0 | 0 | 0 | 191 |
-| **Total** | 559 | 557 | 2 | 0 | 123 | 245 | 191 |
+| `tools/tests` | 196 | 196 | 0 | 0 | 0 | 0 | 196 |
+| **Total** | 564 | 562 | 2 | 0 | 123 | 245 | 196 |
 <!-- test-counts:end -->
 
 `python3 tools/count_tests.py` prints that table, `--files` adds a row per file so a count can be
