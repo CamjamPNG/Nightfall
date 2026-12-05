@@ -248,6 +248,43 @@ APPENDIX = """# Localization
 """
 
 
+class VerificationRecordTest(unittest.TestCase):
+    """`docs/TESTING.md` states a suite's count in a sentence, with no table to regenerate."""
+
+    RECORD = "- 7 JVM tests in `core/src/test` pass (6 executed, 1 skipped by design: the opt-in printer).\n"
+
+    def tree(self, record):
+        return Tree({"core/src/test/demo/A.kt": PLAIN, "docs/TESTING.md": record,
+                     "docs/LOCALIZATION.md": APPENDIX, "docs/samples/a.ogg": "audio"})
+
+    def test_the_record_is_in_the_guarded_set(self):
+        names = [path.relative_to(ROOT).as_posix() for path in counting.guarded_documents(ROOT)]
+        self.assertIn("docs/TESTING.md", names)
+
+    def test_a_stale_sentence_is_refused_and_one_command_corrects_its_three_numbers(self):
+        with self.tree(self.RECORD) as tree:
+            path = tree.root / "docs/TESTING.md"
+            with self.assertRaises(ValueError) as raised:
+                counting.require_document(path, tree.root)
+            self.assertIn("TESTING.md:1", str(raised.exception))
+            self.assertIn("--update", str(raised.exception))
+            counting.update_document(path, tree.root)
+            self.assertIn("1 JVM tests in `core/src/test` pass (1 executed, 0 skipped", path.read_text())
+            counting.require_document(path, tree.root)
+
+    def test_the_opt_in_count_is_a_claim_of_its_own(self):
+        with self.tree("1 JVM tests pass (1 executed, 5 skipped by design).\n") as tree:
+            with self.assertRaises(ValueError) as raised:
+                counting.require_document(tree.root / "docs/TESTING.md", tree.root)
+            self.assertIn("5 for core opt-in", str(raised.exception))
+
+    def test_a_count_with_two_qualifying_words_is_refused_rather_than_guessed(self):
+        with self.tree("- 1 deterministic JVM tests pass.\n") as tree:
+            with self.assertRaises(ValueError) as raised:
+                counting.require_document(tree.root / "docs/TESTING.md", tree.root)
+            self.assertIn("cannot place", str(raised.exception))
+
+
 class LaunchClaimsTest(unittest.TestCase):
     """The launch kit's prose counts: found, corrected from the tree, or refused."""
 

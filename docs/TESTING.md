@@ -107,7 +107,7 @@
   rejection of duplicate versions and preservation of code/audio in ABI options.
   Signed APK variants are additionally checked with Android's apksigner, aapt,
   zipalign and source-tag audio hashes before publication.
-- 163 deterministic JVM/core tests pass (161 executed, 2 skipped by design: the
+- 166 JVM tests in `core/src/test` pass (164 executed, 2 skipped by design: the
   opt-in `NIGHTFALL_CALIBRATE=1` level-calibration generator and the
   `NIGHTFALL_SWEEP=1` slider-sweep table printer). Three of them
   (`NightRunTest`, `ThemedNightRunTest`, `EndlessNightRunTest`) render a whole eight-hour
