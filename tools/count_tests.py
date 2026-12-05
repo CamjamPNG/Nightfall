@@ -22,16 +22,20 @@ What the columns mean, because the difference is what the docs got wrong:
 it on every push, so the docs cannot drift from the tree they describe.
 
 The launch kit cannot use that table: `docs/LAUNCH.md` and the drafts in `docs/launch/` are pasted
-into public posts, where "120 tests" inline is prose a link would ruin. So those files are held to
+into public posts, where "120 tests" inline is prose a link would ruin. Neither can the verification
+record: `docs/TESTING.md` states its counts inside sentences about what was executed, and that
+sentence is where the table's own numbers went stale for three tests. So those files are held to
 the same tree by a second, smaller rule: a number immediately before `tests`, `sounds`, `sources` or
 `clips` is a *claim*, and every claim in every guarded document must equal the value this tree
-measures — the core suite's declared and default-run counts, the release tooling's own count, the
-catalogue's size, and the number of clips in `docs/samples/`. `--update` rewrites them all in place,
-so one command clears a red, and a count written in a shape the scanner does not know is refused
-rather than skipped. Two phrasings agree with the scanner by rule:
+measures — the core suite's declared, default-run and opt-in counts, the release tooling's own
+count, the catalogue's size, and the number of clips in `docs/samples/`. `--update` rewrites them all
+in place, so one command clears a red, and a count written in a shape the scanner does not know is
+refused rather than skipped. Phrasings that agree with the scanner by rule:
 
-- `N tests` (and `N JUnit tests`, `N JVM tests`) means the **core** suite. Quote another suite's
-  count only as `N tests in `tools/tests``, or put it in the generated table instead.
+- `N tests` (and `N JUnit tests`, `N JVM tests`, `N core tests`) means the **core** suite. Quote
+  another suite's count only as `N tests in `tools/tests``, or put it in the generated table instead.
+- `N executed`, `N run` and `N skipped` are the same suite's default-run and opt-in counts, which is
+  the split `docs/TESTING.md` states without repeating the declared total.
 - `N sounds` means the catalogue and `N clips` means `docs/samples/`.
 
 The catalogue has no machine-readable census in the code — `Library` builds its list with loops — so
@@ -294,6 +298,7 @@ def require_matches(path=ROOT / 'README.md', root=ROOT):
 # Names a fact this module measures, so a claim in prose can be corrected from the tree.
 CORE = 'core tests'
 CORE_RUN = 'core run'
+CORE_OPT_IN = 'core opt-in'
 TOOLING = 'tooling tests'
 CATALOGUE = 'catalogue'
 CLIPS = 'sample clips'
@@ -307,27 +312,30 @@ CLAIMS = (
     (re.compile(rf'(\d+){GAP}tests are defined, (\d+){GAP}run'), (CORE, CORE_RUN)),
     (re.compile(rf'(\d+){GAP}of which run'), (CORE_RUN,)),
     (re.compile(rf'(\d+){GAP}tests in `tools/tests`'), (TOOLING,)),
-    (re.compile(rf'(\d+){GAP}(?:JVM|JUnit|unit){GAP}tests'), (CORE,)),
+    (re.compile(rf'(\d+){GAP}(?:JVM|JUnit|unit|core){GAP}tests'), (CORE,)),
     (re.compile(rf'(\d+){GAP}tests?'), (CORE,)),
     (re.compile(rf'(\d+){GAP}declared'), (CORE,)),
     (re.compile(rf'(\d+){GAP}execute'), (CORE_RUN,)),
     (re.compile(rf'(\d+){GAP}run\b'), (CORE_RUN,)),
+    (re.compile(rf'(\d+){GAP}skipped'), (CORE_OPT_IN,)),
     (re.compile(rf'(\d+){GAP}(?:sounds?|sources?)'), (CATALOGUE,)),
     (re.compile(rf'(\d+){GAP}clips?'), (CLIPS,)),
 )
-# Every count the scanner must be able to place: a number this close to a tracked unit that no claim
-# pattern took is refused, because a count nobody regenerates is the drift this module exists for.
+# Every count the scanner must be able to place: a number followed by up to three words and then a
+# tracked unit, which no claim pattern took, is refused, because a count nobody regenerates is the
+# drift this module exists for. A qualifier the guard does not name is therefore red rather than
+# silent: "166 deterministic JVM tests" fails as unplaceable instead of escaping as prose.
 UNRECOGNISED = re.compile(
-    rf'(?<![\w.])(\d[\d,]*){GAP}(?:[A-Za-z][\w-]*{GAP})?(?:tests?|sounds?|sources?|clips?)')
-GUARDED = ('README.md', 'docs/LAUNCH.md', 'docs/launch')
+    rf'(?<![\w.])(\d[\d,]*){GAP}(?:[A-Za-z][\w-]*{GAP}){{0,3}}(?:tests?|sounds?|sources?|clips?)')
+GUARDED = ('README.md', 'docs/LAUNCH.md', 'docs/TESTING.md', 'docs/launch')
 LOCALIZATION = 'docs/LOCALIZATION.md'
 APPENDIX = '## Appendix A'
 SAMPLES = 'docs/samples'
 
 
 def guarded_documents(root=ROOT):
-    """Every document the launch-word guard covers: README, the manual, and each draft."""
-    paths = [root / 'README.md', root / 'docs/LAUNCH.md']
+    """Every document the launch-word guard covers: README, the manual, the record, each draft."""
+    paths = [root / 'README.md', root / 'docs/LAUNCH.md', root / 'docs/TESTING.md']
     paths += sorted((root / 'docs/launch').rglob('*.md'))
     return [path for path in paths if path.exists()]
 
@@ -354,6 +362,7 @@ def facts(root=ROOT):
     return {
         CORE: by_suite['core/src/test']['declared'],
         CORE_RUN: by_suite['core/src/test']['run'],
+        CORE_OPT_IN: by_suite['core/src/test']['opt-in'],
         TOOLING: by_suite.get('tools/tests', {}).get('declared', 0),
         CATALOGUE: catalogue_size(root),
         CLIPS: len(list((root / SAMPLES).glob('*.ogg'))),
