@@ -30,12 +30,27 @@
 #      `Dependency verification failed`, a checksum error, or a missing artifact. Those are real
 #      and are never retried, even when a 429 also appears in the same log.
 #
+# A caller may also set `GRADLE_FIRST_TASK_TIMEOUT=<seconds>`, and then the fifth shape is one this
+# wrapper can end rather than wait for: an attempt that writes nothing at all before its first
+# `> Task` line. Job 145700745537 of run 47528657963 (`api36` on #81) forked its daemon at 14:07:35,
+# wrote nothing more for 42m23s, and was cancelled at its 43-minute cap — the re-run of the same job
+# passed in 20m34s with its first task line 17s in. A cap kill is a cancellation and never a failed
+# attempt, so attempt 1 above never got to decide anything and no retry ran. With a timeout set, the
+# attempt is ended after that much silence, and the retry decision reads it as shape 1 (no test ran)
+# with no permanent shape present — so it is retried once, and a second stall ends the job red in a
+# quarter of the time instead of at its cap. It disarms at the first task line because a test task
+# prints nothing for its whole duration: `:app:testGithubDebugUnitTest` in that same re-run was
+# silent for 9m29s, and `gradle.properties` records a repository fetch window of 630s. Nothing else
+# in this repository sets it; `api36` is the only job whose whole budget is at risk from the window.
+#
 # What this still cannot do, said as plainly as the rest:
 #
 #   - A burst that outlasts both attempts still ends red. The retry buys one more window of
 #     minutes, not immunity.
 #   - A runner that fails for a reason the log does not name — killed for memory, a full disk, a
 #     docker or daemon failure — still ends red, because nothing in the log matches.
+#   - Without `GRADLE_FIRST_TASK_TIMEOUT` a silent stall is still waited out, and a stall longer
+#     than the job's own cap is still a cancellation.
 #   - A job whose own `timeout-minutes` expires before the second attempt finishes is cancelled,
 #     and a cancelled job reads worse than a red one. `core-night`'s cap is sized for two attempts;
 #     the other jobs in `android.yml` are sized for one, so a slow failed attempt there can leave no
@@ -129,6 +144,14 @@ decide() {
     TESTS_NOTE="no TEST-*.xml was written by attempt 1, so no test ran"
   fi
 
+  # A watchdog kill leaves no `Execution failed for task` to read, because it ends the build before
+  # the first task line. It also leaves nothing it could hide: no task line means no test ran.
+  if [ "${WATCHDOG_FIRED:-0}" -eq 1 ]; then
+    VERDICT=retry
+    REASON="attempt 1 never reached a task line and wrote nothing for ${FIRST_TASK_TIMEOUT}s, so the watchdog ended it before it could spend the job's cap"
+    return
+  fi
+
   task=$(grep -Eo "Execution failed for task ':[^']*'" "$log" 2>/dev/null | head -n1 |
     sed "s/^Execution failed for task '\(:[^']*\)'\$/\1/")
   if [ -z "$task" ]; then
@@ -168,13 +191,70 @@ decide() {
   REASON="no test ran and '${task}' failed fetching a dependency with a transient status"
 }
 
+# How long an attempt may write nothing, before its first `> Task` line, before the watchdog ends it.
+# Unset or 0 leaves the attempt alone; every caller in this repository but `api36` leaves it unset.
+#
+# The window it guards is the one where a stalled repository fetch or a frozen daemon sits, and it is
+# disarmed at the first task line on purpose: a test task legitimately prints nothing for its whole
+# duration (`api36`'s own `:app:testGithubDebugUnitTest` ran 9m29s without a byte), and a watchdog
+# that could not tell those apart would end real work. Measured stall it exists for: job 145700745537
+# of run 47528657963 wrote two daemon lines and then nothing for 42m23s and was cancelled at its cap.
+FIRST_TASK_TIMEOUT=${GRADLE_FIRST_TASK_TIMEOUT:-0}
+WATCHDOG_FIRED=0
+
 run_attempt() {
-  local index=$1 status
+  local index=$1 status=0 pid log size streamed last_output task_seen=0 killed=0
   shift
   list_results > "$work/results-before-$index.txt"
   : > "$work/started-$index"
-  "$@" 2>&1 | tee "$work/attempt-$index.log"
-  status=${PIPESTATUS[0]}
+  log="$work/attempt-$index.log"
+  : > "$log"
+  # In its own process group: `gradlew` forks a single-use Gradle daemon, so ending only the launcher
+  # would leave the daemon holding the build directory and the shared cache locks for the retry.
+  setsid "$@" > "$log" 2>&1 &
+  pid=$!
+  streamed=0
+  last_output=$(date +%s)
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 1
+    size=$(wc -c < "$log")
+    if [ "$size" -gt "$streamed" ]; then
+      tail -c "+$((streamed + 1))" "$log"
+      streamed=$size
+      last_output=$(date +%s)
+    fi
+    if [ "$task_seen" -eq 0 ] && grep -q '^> Task ' "$log" 2>/dev/null; then
+      task_seen=1
+    fi
+    if [ "$task_seen" -eq 0 ] && [ "$FIRST_TASK_TIMEOUT" -gt 0 ] &&
+      [ $(($(date +%s) - last_output)) -ge "$FIRST_TASK_TIMEOUT" ]; then
+      killed=1
+      break
+    fi
+  done
+  if [ "$killed" -eq 1 ]; then
+    echo "::warning title=Gradle attempt stalled::attempt $index wrote nothing for ${FIRST_TASK_TIMEOUT}s before its first task line, so it was ended"
+    # The group, unless `setsid` did not get its own — never the wrapper's own group, which would end
+    # the step instead of the attempt.
+    child_pgid=$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ')
+    if [ -n "$child_pgid" ] && [ "$child_pgid" != "$(ps -o pgid= -p $$ | tr -d ' ')" ]; then
+      kill -TERM -- "-$child_pgid" 2>/dev/null || true
+    else
+      kill -TERM "$pid" 2>/dev/null || true
+      child_pgid=""
+    fi
+    # A terminated child stays a zombie until reaped, and `kill -0` answers for a zombie, so the grace
+    # is polled from its process state rather than from its existence.
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      case "$(ps -o stat= -p "$pid" 2>/dev/null)" in '' | Z*) break ;; esac
+      sleep 1
+    done
+    if [ -n "$child_pgid" ]; then kill -KILL -- "-$child_pgid" 2>/dev/null || true; fi
+  fi
+  wait "$pid"
+  status=$?
+  tail -c "+$((streamed + 1))" "$log"
+  WATCHDOG_FIRED=$killed
   return "$status"
 }
 
@@ -216,6 +296,12 @@ run_attempt 2 "$@" || second_status=$?
 if [ "$second_status" -eq 0 ]; then
   summary "- **Attempt 2:** succeeded, so this job is green because of the retry, not the first attempt"
   exit 0
+fi
+
+if [ "${WATCHDOG_FIRED:-0}" -eq 1 ]; then
+  summary "- **Attempt 2:** stalled the same way and was ended after ${FIRST_TASK_TIMEOUT}s of silence, so this job fails here rather than at its cap"
+  annotation error "Gradle stalled twice" "both attempts wrote nothing for ${FIRST_TASK_TIMEOUT}s before a task line; this is a stall, not a fetch the retry can wait out"
+  exit 1
 fi
 
 summary "- **Attempt 2:** failed with exit code $second_status, so the job is red for whatever the second attempt reported"
